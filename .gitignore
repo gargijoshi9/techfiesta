@@ -1,0 +1,10 @@
+venv/
+.venv/
+.env*
+__pycache__/
+*.dcm
+*.pt
+*.pth
+data/
+weights/
+.DS_Store
