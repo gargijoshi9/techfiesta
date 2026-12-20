@@ -1,0 +1,189 @@
+from pathlib import Path
+from typing import Optional
+from sqlalchemy.orm import Session
+
+from ..config import settings
+from ..models import AuditEvent, Examination, ModelPrediction
+from ..schemas import ExaminationOut, ModelPredictionOut
+from ..utils.image_validation import ImageValidationError, validate_and_decode_image
+from ..utils.storage import save_heatmap_image, save_upload_image
+from .distribution_shift import check_distribution_shift
+from .gradcam import generate_gradcam_overlay
+from .inference import model_service
+from .preprocessing import preprocess_radiograph
+from .scheduler import compute_wait_seconds, is_flagged
+from .uncertainty import estimate_uncertainty_tta
+
+
+def serialize_examination(exam: Examination) -> ExaminationOut:
+    pred_out = None
+    if exam.prediction is not None:
+        p = exam.prediction
+        pred_out = ModelPredictionOut(
+            model_name=p.model_name,
+            model_version=p.model_version,
+            device=p.device,
+            status=p.status,
+            error_message=p.error_message,
+            target_finding=p.target_finding,
+            pneumothorax_score=p.pneumothorax_score,
+            pathology_scores=p.pathology_scores or {},
+            calibrated=p.calibrated,
+            inference_latency_ms=p.inference_latency_ms,
+            heatmap_status=p.heatmap_status,
+            heatmap_url=f"/api/cases/{exam.id}/heatmap" if p.heatmap_path and p.heatmap_status == "available" else None,
+            tta_mean_score=p.tta_mean_score,
+            tta_std_score=p.tta_std_score,
+            tta_passes=p.tta_passes,
+            stability_label=p.stability_label,
+            shift_status=p.shift_status,
+            shift_distance=p.shift_distance,
+            shift_reference_size=p.shift_reference_size,
+            shift_threshold=p.shift_threshold,
+        )
+
+    return ExaminationOut(
+        id=exam.id,
+        case_code=exam.case_code or f"EX-{exam.id:04d}",
+        image_hash=exam.image_hash,
+        original_filename=exam.original_filename,
+        image_format=exam.image_format,
+        width=exam.width,
+        height=exam.height,
+        contrast_std=exam.contrast_std,
+        quality_warnings=exam.quality_warnings or [],
+        source_type=exam.source_type,
+        dataset_name=exam.dataset_name,
+        ground_truth_label=exam.ground_truth_label,
+        upload_timestamp=exam.upload_timestamp,
+        review_status=exam.review_status,
+        reviewed_at=exam.reviewed_at,
+        bypass_count=exam.bypass_count,
+        manual_priority=exam.manual_priority,
+        needs_manual_review=exam.needs_manual_review,
+        wait_seconds=compute_wait_seconds(exam),
+        is_protected=exam.bypass_count >= settings.VIGIL_BYPASS_CAP,
+        is_flagged=is_flagged(exam, settings.VIGIL_FLAG_THRESHOLD),
+        image_url=f"/api/cases/{exam.id}/image",
+        prediction=pred_out,
+    )
+
+
+def ingest_radiograph_bytes(
+    db: Session,
+    raw_bytes: bytes,
+    filename: str,
+    source_type: str = "upload",
+    dataset_name: Optional[str] = None,
+    ground_truth_label: Optional[str] = None,
+    run_tta: bool = True,
+    run_gradcam: bool = True,
+) -> tuple[Examination, bool]:
+    """
+    Validate, store, run real TorchXRayVision inference, Grad-CAM, TTA uncertainty,
+    and distribution shift check, then persist to SQLite.
+    Returns (Examination, created_new).
+    """
+    validated = validate_and_decode_image(raw_bytes)
+
+    existing = db.query(Examination).filter(Examination.image_hash == validated.image_hash).first()
+    if existing is not None:
+        return existing, False
+
+    saved_path = save_upload_image(validated.image_hash, validated.image_format, raw_bytes)
+
+    exam = Examination(
+        image_hash=validated.image_hash,
+        image_path=str(saved_path),
+        original_filename=Path(filename).name[:250],
+        image_format=validated.image_format,
+        width=validated.width,
+        height=validated.height,
+        contrast_std=validated.contrast_std,
+        quality_warnings=validated.quality_warnings,
+        source_type=source_type,
+        dataset_name=dataset_name,
+        ground_truth_label=ground_truth_label,
+        review_status="pending",
+        bypass_count=0,
+        manual_priority=False,
+        needs_manual_review=False,
+    )
+    db.add(exam)
+    db.flush()
+    exam.case_code = f"EX-{exam.id:04d}"
+
+    # Preprocess and run real inference
+    prep = preprocess_radiograph(validated.pil_image)
+    inf = model_service.predict(prep)
+
+    heatmap_path_str: Optional[str] = None
+    heatmap_status = "unavailable"
+    tta_mean = None
+    tta_std = None
+    tta_passes = None
+    stability_label = None
+
+    if inf.status == "available":
+        if run_gradcam:
+            overlay, hm_status = generate_gradcam_overlay(model_service, validated.pil_image, prep, "Pneumothorax")
+            heatmap_status = hm_status
+            if overlay is not None and hm_status == "available":
+                hm_path = save_heatmap_image(exam.case_code, exam.image_hash, overlay)
+                heatmap_path_str = str(hm_path)
+        if run_tta:
+            tta = estimate_uncertainty_tta(model_service, prep, "Pneumothorax")
+            tta_mean = tta.tta_mean_score
+            tta_std = tta.tta_std_score
+            tta_passes = tta.tta_passes
+            stability_label = tta.stability_label
+        shift = check_distribution_shift(inf.embedding)
+    else:
+        exam.needs_manual_review = True
+        shift = check_distribution_shift(None)
+
+    if validated.quality_warnings or (stability_label == "Unstable") or (shift.status == "Unfamiliarity warning"):
+        exam.needs_manual_review = True
+
+    pred = ModelPrediction(
+        examination_id=exam.id,
+        model_name=inf.model_name,
+        model_version=inf.model_version,
+        device=inf.device,
+        status=inf.status,
+        error_message=inf.error_message,
+        target_finding="Pneumothorax",
+        pneumothorax_score=inf.pneumothorax_score,
+        pathology_scores=inf.pathology_scores,
+        calibrated=inf.calibrated,
+        inference_latency_ms=inf.latency_ms,
+        heatmap_path=heatmap_path_str,
+        heatmap_status=heatmap_status,
+        tta_mean_score=tta_mean,
+        tta_std_score=tta_std,
+        tta_passes=tta_passes,
+        stability_label=stability_label,
+        shift_status=shift.status,
+        shift_distance=shift.distance,
+        shift_reference_size=shift.reference_size,
+        shift_threshold=shift.threshold,
+    )
+    db.add(pred)
+    db.add(
+        AuditEvent(
+            event_type="examination_ingested",
+            examination_id=exam.id,
+            case_code=exam.case_code,
+            details={
+                "source_type": source_type,
+                "dataset_name": dataset_name,
+                "inference_status": inf.status,
+                "pneumothorax_score": inf.pneumothorax_score,
+                "heatmap_status": heatmap_status,
+                "shift_status": shift.status,
+            },
+        )
+    )
+    db.commit()
+    db.refresh(exam)
+    return exam, True

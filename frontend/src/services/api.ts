@@ -1,0 +1,73 @@
+import type {
+  AuditEvent,
+  DashboardStats,
+  Examination,
+  ModelMetrics,
+  ModelStatus,
+  QueueComparison,
+  QueueResponse,
+  ReviewHistoryItem,
+} from '../types/vigil';
+
+async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status} ${res.statusText}`;
+    try {
+      const data = await res.json();
+      if (data?.detail) msg = typeof data.detail === 'string' ? data.detail : JSON.stringify(data.detail);
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(msg);
+  }
+  return res.json() as Promise<T>;
+}
+
+export const api = {
+  getStats: () => request<DashboardStats>('/api/dashboard/stats'),
+  getQueue: () => request<QueueResponse>('/api/queue'),
+  getCases: (status?: string, search?: string) => {
+    const params = new URLSearchParams();
+    if (status && status !== 'all') params.set('status', status);
+    if (search && search.trim()) params.set('search', search.trim());
+    const qs = params.toString();
+    return request<Examination[]>(`/api/cases${qs ? '?' + qs : ''}`);
+  },
+  uploadCase: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<Examination>('/api/cases/upload', { method: 'POST', body: fd });
+  },
+  uploadBatch: (files: FileList | File[]) => {
+    const fd = new FormData();
+    Array.from(files).forEach((f) => fd.append('files', f));
+    return request<{ uploaded: number; results: unknown[]; errors: unknown[] }>('/api/cases/upload-batch', {
+      method: 'POST',
+      body: fd,
+    });
+  },
+  importSamples: () =>
+    request<{ imported: number; skipped_duplicates: number; errors: unknown[] }>('/api/cases/import-samples', {
+      method: 'POST',
+    }),
+  reviewCase: (id: number, actionType: 'suggested_review' | 'manual_override' = 'suggested_review') =>
+    request(`/api/cases/${id}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action_type: actionType }),
+    }),
+  overrideCase: (id: number, payload: { manual_priority?: boolean; review_now?: boolean; reason?: string }) =>
+    request(`/api/cases/${id}/override`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  deleteCase: (id: number) => request<{ deleted: string }>(`/api/cases/${id}`, { method: 'DELETE' }),
+  clearAllCases: () => request<{ deleted_count: number }>('/api/cases', { method: 'DELETE' }),
+  getQueueComparison: (cap: number) => request<QueueComparison>(`/api/queue/compare?cap=${cap}`),
+  getModelStatus: () => request<ModelStatus>('/api/model/status'),
+  getModelMetrics: () => request<ModelMetrics>('/api/model/metrics'),
+  getAudit: (limit = 40) => request<AuditEvent[]>(`/api/audit?limit=${limit}`),
+  getReviews: (limit = 30) => request<ReviewHistoryItem[]>(`/api/reviews?limit=${limit}`),
+};

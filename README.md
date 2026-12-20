@@ -1,10 +1,41 @@
-# VIGIL
-Open index.html directly in a modern browser. No npm install, keys or server. The image preview is local and independent of scores. Refresh to discard previews and session state. Use permitted anonymous samples only.
+# VIGIL — Uncertainty-Aware Medical Imaging Triage (HC-05)
 
-Run node test.cjs with Node 20+ for deterministic queue checks. Optional browser checks: python -m pip install playwright then python -m playwright install chromium then python smoke.py.
+Research prototype for **PICT TechFiesta 2027 (Problem Statement HC-05)**: bounded-displacement radiologist worklist triage with real pretrained chest X-ray inference, Grad-CAM attribution, TTA prediction stability, and reference-based distribution shift monitoring.
 
-## 60-second pitch
-Select CX-002. Explain that its low score is wrong in this synthetic scenario. Simulate two suggested reviews. Show its two bypasses and why no ordinary promotion can pass it again. Open Queue simulator. At cap two the missed case waits 3, 15 and 9 minutes respectively. Mean positive waits are 19.2, 6.6 and 11.4 minutes. Set cap zero and show FIFO. Explain the trade-off. These are arithmetic examples, not clinical results.
+> **Research use only**: Not for autonomous diagnosis, patient-facing advice, or clinical deployment. Every radiograph requires human radiologist review.
 
-## First IDE prompt
-Read AGENTS.md and the referenced files. Inspect existing code and run the baseline tests. Preserve the working offline demo. Complete the first unfinished PLAN.md milestone. If real weights are unavailable, build only an honest unavailable state and report the dependency. Update STATUS.md after testing and state the next step.
+## Quick Start
+
+### 1. Environment & Dependencies
+```bash
+python3.13 -m venv backend/.venv
+backend/.venv/bin/pip install --upgrade pip
+backend/.venv/bin/pip install -r backend/requirements.txt
+cp backend/.env.example backend/.env
+
+cd frontend && npm install && cd ..
+```
+
+### 2. Acquire Real Public Samples & Verify Model
+```bash
+backend/.venv/bin/python backend/scripts/download_samples.py
+backend/.venv/bin/python backend/scripts/verify_model.py
+backend/.venv/bin/python backend/scripts/prepare_reference.py
+```
+
+### 3. Run Backend & Frontend
+```bash
+./run_dev.sh
+```
+- **Frontend**: `http://127.0.0.1:5173`
+- **Backend API & Docs**: `http://127.0.0.1:8000/docs`
+
+### 4. Run Tests
+```bash
+node test.cjs
+backend/.venv/bin/pytest backend/tests -v
+cd frontend && npm run build
+```
+
+### Offline Fallback
+The original self-contained offline prototype remains preserved at `index.html` and `archive/index_offline_fallback.html`.

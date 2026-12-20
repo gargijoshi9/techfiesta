@@ -1,0 +1,165 @@
+export interface ModelPrediction {
+  model_name: string;
+  model_version: string;
+  device: string;
+  status: 'available' | 'unavailable' | 'error';
+  error_message: string | null;
+  target_finding: string;
+  pneumothorax_score: number | null;
+  pathology_scores: Record<string, number>;
+  calibrated: boolean;
+  inference_latency_ms: number | null;
+  heatmap_status: 'available' | 'unavailable' | 'error';
+  heatmap_url: string | null;
+  tta_mean_score: number | null;
+  tta_std_score: number | null;
+  tta_passes: number | null;
+  stability_label: string | null;
+  shift_status: string;
+  shift_distance: number | null;
+  shift_reference_size: number;
+  shift_threshold: number | null;
+}
+
+export interface Examination {
+  id: number;
+  case_code: string;
+  image_hash: string;
+  original_filename: string;
+  image_format: string;
+  width: number;
+  height: number;
+  contrast_std: number | null;
+  quality_warnings: string[];
+  source_type: string;
+  dataset_name: string | null;
+  ground_truth_label: string | null;
+  upload_timestamp: string;
+  review_status: 'pending' | 'reviewed';
+  reviewed_at: string | null;
+  bypass_count: number;
+  manual_priority: boolean;
+  needs_manual_review: boolean;
+  wait_seconds: number;
+  is_protected: boolean;
+  is_flagged: boolean;
+  image_url: string;
+  prediction: ModelPrediction | null;
+}
+
+export interface QueueEntry {
+  position: number;
+  examination: Examination;
+  decision_reason: string;
+  is_next_suggested: boolean;
+}
+
+export interface QueueResponse {
+  bypass_cap: number;
+  flag_threshold: number;
+  total_pending: number;
+  next_suggested: QueueEntry | null;
+  entries: QueueEntry[];
+}
+
+export interface DashboardStats {
+  total_examinations: number;
+  total_pending: number;
+  total_reviewed: number;
+  flagged_pending: number;
+  protected_pending: number;
+  manual_review_pending: number;
+  avg_wait_seconds: number;
+  avg_inference_latency_ms: number | null;
+  model_available: boolean;
+  model_name: string;
+  device: string;
+  distribution_warning_count: number;
+}
+
+export interface PolicySummary {
+  policy_name: string;
+  order: string[];
+  max_bypasses: number;
+  protected_count: number;
+  max_displacement: number;
+  flagged_mean_rank: number | null;
+}
+
+export interface PolicyComparisonRow {
+  case_code: string;
+  arrival_rank: number;
+  fifo_rank: number;
+  flags_first_rank: number;
+  vigil_rank: number;
+  vigil_bypasses: number;
+  pneumothorax_score: number | null;
+  is_flagged: boolean;
+  is_protected: boolean;
+}
+
+export interface QueueComparison {
+  total_cases: number;
+  bypass_cap: number;
+  flag_threshold: number;
+  has_ground_truth: boolean;
+  policies: PolicySummary[];
+  rows: PolicyComparisonRow[];
+}
+
+export interface ModelStatus {
+  loaded: boolean;
+  model_name: string;
+  checkpoint: string;
+  device: string;
+  available_devices: Record<string, boolean>;
+  pathologies: string[];
+  load_error: string | null;
+  reference_size: number;
+  flag_threshold: number;
+  bypass_cap: number;
+}
+
+export interface ModelMetrics {
+  model_name: string;
+  checkpoint: string;
+  device: string;
+  loaded: boolean;
+  processed_count: number;
+  available_count: number;
+  avg_inference_latency_ms: number | null;
+  reference_size: number;
+  distribution_warning_count: number;
+  stability_counts: Record<string, number>;
+  evaluation: {
+    sample_count: number;
+    exploratory: boolean;
+    threshold: number;
+    sensitivity: number;
+    specificity: number;
+    f1: number;
+    auroc: number | null;
+    confusion_matrix: { tn: number; fp: number; fn: number; tp: number };
+    median_latency_ms: number | null;
+  } | null;
+}
+
+export interface AuditEvent {
+  id: number;
+  event_type: string;
+  examination_id: number | null;
+  case_code: string | null;
+  details: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ReviewHistoryItem {
+  id: number;
+  case_code: string;
+  action_type: string;
+  decision_reason: string;
+  displaced_case_codes: string[];
+  prior_bypass_count: number;
+  wait_seconds: number;
+  reviewed_at: string;
+}

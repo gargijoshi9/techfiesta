@@ -1,0 +1,52 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from .api import analysis, cases, dashboard, health, queue
+from .config import settings
+from .database import Base, SessionLocal, engine
+from .models import ModelMetadata
+from .services.inference import model_service
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    Base.metadata.create_all(bind=engine)
+    model_service.load()
+    db = SessionLocal()
+    try:
+        meta = ModelMetadata(
+            model_name=model_service.weights_name,
+            checkpoint=model_service.model_version,
+            device=model_service.device,
+            loaded=model_service.loaded,
+            load_error=model_service.load_error,
+            pathologies=model_service.pathologies,
+        )
+        db.add(meta)
+        db.commit()
+    finally:
+        db.close()
+    yield
+
+
+app = FastAPI(
+    title="VIGIL · Medical Imaging Triage API",
+    version="0.2.0",
+    description="Research prototype for uncertainty-aware chest radiograph triage with bounded displacement.",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(health.router)
+app.include_router(analysis.router)
+app.include_router(cases.router)
+app.include_router(queue.router)
+app.include_router(dashboard.router)
