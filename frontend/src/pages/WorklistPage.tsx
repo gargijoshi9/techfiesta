@@ -99,7 +99,12 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
 
   const filteredCases = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return cases.filter((c) => {
+    const byId = new Map(cases.map((c) => [c.id, c]));
+    const orderedCases = queue
+      ? [...queue.entries.map((entry) => byId.get(entry.examination.id)).filter((c): c is Examination => !!c),
+          ...cases.filter((c) => c.review_status === 'reviewed')]
+      : cases;
+    return orderedCases.filter((c) => {
       if (filterStatus !== 'all' && c.review_status !== filterStatus) return false;
       if (!q) return true;
       return (
@@ -108,7 +113,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
         (c.dataset_name || '').toLowerCase().includes(q)
       );
     });
-  }, [cases, filterStatus, search]);
+  }, [cases, filterStatus, queue, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCases.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -281,7 +286,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
 
         <div className="rounded-xl border border-[#E1E7EB] bg-white p-4">
           <div className="flex items-center gap-1 text-[13px] font-medium text-[#526572]">
-            <span>Manual review</span>
+            <span>Manual review pending</span>
             <InfoTooltip text="Image quality, unfamiliarity or unavailable analysis requires human attention." />
           </div>
           <div className="mt-1.5 text-[28px] font-semibold leading-tight text-[#8c450c] tabular-nums">

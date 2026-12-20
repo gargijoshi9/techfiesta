@@ -19,7 +19,12 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
 
     flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD))
     protected_pending = sum(1 for ex in pending if ex.bypass_count >= settings.VIGIL_BYPASS_CAP)
-    manual_pending = sum(1 for ex in pending if ex.needs_manual_review)
+    manual_pending = sum(
+        1
+        for ex in pending
+        if ex.needs_manual_review
+        or (ex.prediction is not None and ex.prediction.status != "available")
+    )
 
     waits = [compute_wait_seconds(ex) for ex in pending]
     avg_wait = round(sum(waits) / len(waits), 1) if waits else 0.0

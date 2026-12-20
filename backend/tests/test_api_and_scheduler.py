@@ -8,6 +8,8 @@ from fastapi.testclient import TestClient
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.main import app
+from app.db.database import SessionLocal
+from app.models import Examination
 
 
 def _make_png_bytes(width: int = 256, height: int = 256, seed: int = 10) -> bytes:
@@ -61,12 +63,24 @@ def test_upload_batch_queue_and_bypass_cap(client: TestClient):
 
     q = client.get("/api/queue").json()
     assert q["total_pending"] == 4
+    assert q["entries"][0]["is_next_suggested"] is True
+    assert q["entries"][0]["examination"]["id"] == q["next_suggested"]["examination"]["id"]
     first_id = q["entries"][0]["examination"]["id"]
+
+    # A case requiring human attention is counted while pending and removed
+    # from that count once a clinician reviews it manually.
+    with SessionLocal() as db:
+        exam = db.query(Examination).filter(Examination.id == first_id).one()
+        exam.needs_manual_review = True
+        db.commit()
+    manual_before = client.get("/api/dashboard/stats").json()["manual_review_pending"]
 
     # Manual override on first case adds 0 bypasses to others and is duplicate-safe
     r_ov = client.post(f"/api/cases/{first_id}/override", json={"review_now": True, "reason": "Test override"})
     assert r_ov.status_code == 200
     assert r_ov.json()["reviewed"] is True
+    manual_after = client.get("/api/dashboard/stats").json()["manual_review_pending"]
+    assert manual_after == manual_before - 1
 
     # Duplicate review must be rejected with 409
     r_dup = client.post(f"/api/cases/{first_id}/review", json={"action_type": "suggested_review"})

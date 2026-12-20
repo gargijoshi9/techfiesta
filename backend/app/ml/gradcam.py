@@ -55,7 +55,10 @@ def generate_gradcam_overlay(
         for i, w in enumerate(weights):
             cam += w * act[i]
 
-        cam = np.maximum(cam, 0.0)
+        # Keep the magnitude of both positive and negative class contributions.
+        # Some valid inputs have only negative contributions; ReLU alone erased
+        # those maps and marked the heatmap unavailable for most examinations.
+        cam = np.abs(cam)
         max_val = float(np.max(cam))
         if max_val <= 1e-8:
             return None, "unavailable"

@@ -1,3 +1,4 @@
+from copy import copy
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -21,26 +22,31 @@ def get_queue(db: Session = Depends(get_db)):
     pending = get_ordered_pending(db)
     cap = settings.VIGIL_BYPASS_CAP
     threshold = settings.VIGIL_FLAG_THRESHOLD
-    next_idx, next_reason = select_next_index(pending, cap, threshold)
-
     entries: list[QueueEntryOut] = []
     next_entry: Optional[QueueEntryOut] = None
 
-    for idx, ex in enumerate(pending):
-        is_next = idx == next_idx
-        if is_next:
-            reason = next_reason
-        elif ex.manual_priority:
-            reason = "Clinician emergency priority"
-        elif ex.bypass_count >= cap:
-            reason = f"Protected ({ex.bypass_count}/{cap} bypasses used)"
-        elif is_flagged(ex, threshold):
-            reason = "Flagged by model (waiting behind protected/earlier cases)"
-        elif ex.needs_manual_review or (ex.prediction and ex.prediction.status != "available"):
-            reason = "Needs manual review"
-        else:
-            reason = "Waiting in arrival order"
+    # Build the deterministic review sequence by replaying the scheduler's
+    # bypass updates on local counts. Never mutate persisted examinations here.
+    remaining = list(pending)
+    bypasses = {ex.id: ex.bypass_count for ex in remaining}
+    review_sequence: list[tuple[object, str]] = []
+    while remaining:
+        simulated = []
+        for ex in remaining:
+            simulated_ex = copy(ex)
+            simulated_ex.bypass_count = bypasses[ex.id]
+            simulated.append(simulated_ex)
+        chosen_idx, reason = select_next_index(simulated, cap, threshold)
+        chosen = remaining[chosen_idx]
+        review_sequence.append((chosen, reason))
+        if not chosen.manual_priority:
+            for earlier in remaining[:chosen_idx]:
+                if not earlier.manual_priority:
+                    bypasses[earlier.id] += 1
+        remaining.pop(chosen_idx)
 
+    for idx, (ex, reason) in enumerate(review_sequence):
+        is_next = idx == 0
         entry = QueueEntryOut(
             position=idx + 1,
             examination=serialize_examination(ex),

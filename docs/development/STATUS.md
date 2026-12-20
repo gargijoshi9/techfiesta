@@ -1,5 +1,21 @@
 # Current Handoff
 
+## Latest update (manual review count)
+- The manual review KPI remains a pending count and now also includes pending examinations whose prediction is unavailable, even if an older record lacks the explicit `needs_manual_review` flag. Reviewed cases leave the pending count.
+- Renamed the KPI to “Manual review pending” to make its meaning clear. Added an API regression check that manually reviewing a flagged pending examination decreases the count by one.
+- Modified files: `backend/app/api/routes/dashboard.py`, `backend/tests/test_api_and_scheduler.py`, `frontend/src/pages/WorklistPage.tsx`, `docs/development/STATUS.md`.
+- Verification: backend pytest `3 passed`; frontend production build passed; archived fallback check passed; `git diff --check` passed.
+- Blockers: none. Pytest emitted existing dependency/source-change warnings and Vite emitted its large-bundle advisory.
+- Next exact step: run the app, flag a case for manual review, click “Review now,” and confirm the pending count drops by one.
+
+## Latest update (worklist order and Grad-CAM)
+- Pending cases are now returned and displayed in simulated scheduler review order. The queue replays bypass counts on detached examination copies, preserving database state; reviewed cases remain after pending cases in the all-cases view.
+- Heatmap root cause: Grad-CAM applied ReLU to the class contribution map. For 19 of 22 existing predictions the signed map was entirely negative, so it was treated as empty and marked unavailable. The overlay now uses absolute class-contribution magnitude; it shows strength but does not encode contribution direction. `14/14` public sample images now generated available overlays in a direct model check.
+- Modified files: `backend/app/api/routes/queue.py`, `backend/app/ml/gradcam.py`, `backend/tests/test_api_and_scheduler.py`, `frontend/src/pages/WorklistPage.tsx`, `docs/technical/MODEL_CARD.md`, `docs/development/STATUS.md`.
+- Verification: backend pytest `3 passed`; frontend production build passed; archived fallback check passed (`Queue checks passed`); direct Grad-CAM check `14/14 available`.
+- Blockers: none. Existing pytest and PyTorch emitted dependency/source-change warnings; the frontend build emitted its existing large-chunk advisory.
+- Next exact step: start backend and frontend locally, then confirm a flagged case appears at the top of the pending table and heatmap overlays load in Studio.
+
 Done (Repository Restructuring & Refactoring):
 - **Root Cleanup**: Organized root to `backend/`, `frontend/`, `data/`, `docs/`, `scripts/`, `tests/`, `archive/`, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `README.md`.
 - **Documentation (`docs/`)**: Grouped into `docs/product/` (`PRD.md`, `DESIGN.md`, `PLAN.md`), `docs/technical/` (`CONTRACT.md`, `DATASET.md`, `MODEL_CARD.md`), `docs/guides/` (`SETUP.md`, `DEMO_GUIDE.md`), and `docs/development/` (`STATUS.md`, `TEST_RESULTS.md`). Updated `AGENTS.md`, `CLAUDE.md`, and `README.md`.
@@ -18,4 +34,4 @@ Verification:
 - Skipped: Playwright/Chrome DevTools browser visual checks (Playwright and Chrome remote debugging unavailable in this environment).
 
 Next exact step:
-- Run `./scripts/run_dev.sh` and open `http://127.0.0.1:5173` for live demonstration.
+- Start the backend and frontend locally, then confirm a flagged case appears first in the pending table and heatmap overlays load in Studio.

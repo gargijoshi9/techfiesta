@@ -15,7 +15,7 @@ The checkpoint outputs 18 CheXpert-aligned labels. VIGIL extracts only trained o
 1. Decode PNG/JPEG in grayscale (`L`) with EXIF orientation applied.
 2. Center-crop to largest square `(crop_top, crop_left, crop_side)` and resize to `224×224` (bilinear).
 3. Normalize `[0, 255]` to `[-1024, 1024]` via `xrv.datasets.normalize(resized, 255)`.
-4. Grad-CAM maps `7×7` DenseNet121 final feature-block gradients back into `(crop_top:crop_top+crop_side, crop_left:crop_left+crop_side)` of the original radiograph.
+4. Grad-CAM maps `7×7` DenseNet121 final feature-block gradients back into `(crop_top:crop_top+crop_side, crop_left:crop_left+crop_side)` of the original radiograph. The displayed map uses absolute class-contribution magnitude so negative-only maps are not incorrectly reported as unavailable. It shows where contributions are strongest, without distinguishing evidence that raises the target score from evidence that lowers it.
 
 ## Score Semantics & Limitations
 - Scores are **raw uncalibrated model outputs** in `[0, 1]`, not calibrated clinical probabilities.
