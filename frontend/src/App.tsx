@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Header, type Tab } from './components/layout/Header';
 import { api } from './services/api';
 import { WorklistPage } from './pages/WorklistPage';
@@ -28,6 +28,13 @@ export function App() {
   const [modelMetrics, setModelMetrics] = useState<ModelMetrics | null>(null);
   const [audit, setAudit] = useState<AuditEvent[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
+
+  // Preserved Worklist state across tab switches
+  const [worklistFilter, setWorklistFilter] = useState<'all' | 'pending' | 'reviewed'>('all');
+  const [worklistSearch, setWorklistSearch] = useState('');
+  const [worklistPage, setWorklistPage] = useState(1);
+  const worklistScrollRef = useRef(0);
+
   const [loading, setLoading] = useState<boolean>(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +51,7 @@ export function App() {
         api.getQueueComparison(simCap),
         api.getModelStatus(),
         api.getModelMetrics(),
-        api.getAudit(),
+        api.getAudit(100),
       ]);
       setStats(st);
       setQueue(qRes);
@@ -68,6 +75,18 @@ export function App() {
   useEffect(() => {
     loadAll();
   }, [loadAll]);
+
+  const switchTab = (nextTab: Tab) => {
+    if (tab === 'worklist' && nextTab !== 'worklist') {
+      worklistScrollRef.current = window.scrollY;
+    }
+    setTab(nextTab);
+    if (nextTab === 'worklist') {
+      requestAnimationFrame(() => window.scrollTo(0, worklistScrollRef.current));
+    } else {
+      window.scrollTo(0, 0);
+    }
+  };
 
   const handleUploadSingle = async (file: File) => {
     setBusyAction('upload');
@@ -152,6 +171,7 @@ export function App() {
   };
 
   const handleDeleteCase = async (id: number) => {
+    if (!window.confirm('Remove this examination from the local database?')) return;
     setBusyAction('delete');
     setError(null);
     try {
@@ -165,12 +185,13 @@ export function App() {
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm('Remove all uploaded/imported research examinations from the local database?')) return;
+    if (!window.confirm('Remove all uploaded and imported research examinations from the local database?')) return;
     setBusyAction('clear');
     setError(null);
     try {
       await api.clearAllCases();
       setSelectedId(null);
+      setWorklistPage(1);
       await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Clear failed.');
@@ -190,8 +211,8 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F4F6] text-[#152E39]">
-      <Header tab={tab} modelStatus={modelStatus} onSelectTab={setTab} />
+    <div className="min-h-screen bg-[#F5F7F9] text-[#172B34]">
+      <Header tab={tab} onSelectTab={switchTab} />
 
       <main className="mx-auto w-[min(92%,1280px)] py-6">
         {tab === 'worklist' && (
@@ -201,13 +222,25 @@ export function App() {
             cases={cases}
             reviews={reviews}
             selectedId={selectedId}
+            filterStatus={worklistFilter}
+            search={worklistSearch}
+            currentPage={worklistPage}
             loading={loading}
             busyAction={busyAction}
             error={error}
+            onFilterChange={(v) => {
+              setWorklistFilter(v);
+              setWorklistPage(1);
+            }}
+            onSearchChange={(v) => {
+              setWorklistSearch(v);
+              setWorklistPage(1);
+            }}
+            onPageChange={setWorklistPage}
             onSelect={(id) => setSelectedId(id)}
             onOpenStudio={(id) => {
               setSelectedId(id);
-              setTab('studio');
+              switchTab('studio');
             }}
             onUploadSingle={handleUploadSingle}
             onUploadBatch={handleUploadBatch}
@@ -225,6 +258,7 @@ export function App() {
             selectedId={selectedId}
             busyAction={busyAction}
             onSelect={(id) => setSelectedId(id)}
+            onBackToWorklist={() => switchTab('worklist')}
             onReview={handleReviewSuggested}
             onDelete={handleDeleteCase}
           />
@@ -241,9 +275,8 @@ export function App() {
           <ReliabilityPage status={modelStatus} metrics={modelMetrics} audit={audit} />
         )}
 
-        <footer className="mt-8 flex flex-wrap justify-between gap-2 border-t border-[#ccdadd] pt-4 text-xs text-[#506776]">
-          <span>VIGIL · PICT TechFiesta 2027 HC-05 · Research &amp; triage decision-support prototype</span>
-          <span>Not for autonomous diagnosis or clinical deployment. Every radiograph requires radiologist review.</span>
+        <footer className="mt-8 border-t border-[#E1E7EB] pt-4 text-[13px] text-[#526572]">
+          VIGIL · Research prototype · Radiologist review required
         </footer>
       </main>
     </div>

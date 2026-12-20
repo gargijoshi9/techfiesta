@@ -2,18 +2,20 @@
 
 @layer base {
   :root {
-    --canvas: #f1f4f6;
-    --ink: #102c36;
+    --canvas: #f5f7f9;
+    --ink: #102f39;
     --ink-deep: #081e27;
-    --mint: #78e7cf;
-    --amber: #ffcd90;
-    --blue: #dbe5ff;
+    --mint: #73dfca;
+    --border: #e1e7eb;
   }
 
+  html,
   body {
-    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #f1f4f6;
-    color: #152e39;
+    font-family: 'Inter Variable', Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f5f7f9;
+    color: #172b34;
+    font-size: 14px;
+    line-height: 1.5;
   }
 }
 

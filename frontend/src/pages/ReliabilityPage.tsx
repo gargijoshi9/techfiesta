@@ -1,5 +1,6 @@
-import React from 'react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import React, { useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { InfoTooltip } from '../components/ui/InfoTooltip';
 import type { AuditEvent, ModelMetrics, ModelStatus } from '../types/vigil';
 
 interface ReliabilityPageProps {
@@ -8,168 +9,261 @@ interface ReliabilityPageProps {
   audit: AuditEvent[];
 }
 
-export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metrics, audit }) => {
-  const stabilityData = metrics
-    ? Object.entries(metrics.stability_counts).map(([label, count]) => ({ label, count }))
-    : [];
+const AUDIT_PAGE_SIZE = 10;
 
+const EVENT_LABELS: Record<string, string> = {
+  examination_reviewed: 'Review completed',
+  examination_ingested: 'Examination imported',
+  manual_priority_updated: 'Priority updated',
+  examination_deleted: 'Examination removed',
+  research_data_cleared: 'Worklist cleared',
+};
+
+function formatAuditDetails(ev: AuditEvent): string {
+  const d = ev.details || {};
+  if (ev.event_type === 'examination_reviewed') {
+    const action = d.action_type === 'manual_override' ? 'Manual override' : 'Suggested review';
+    const displaced = Array.isArray(d.displaced_case_codes) && d.displaced_case_codes.length > 0
+      ? ` · Displaced ${d.displaced_case_codes.join(', ')}`
+      : '';
+    return `${action}${displaced}`;
+  }
+  if (ev.event_type === 'examination_ingested') {
+    const score = typeof d.pneumothorax_score === 'number' ? d.pneumothorax_score.toFixed(3) : 'Unavailable';
+    const shift = typeof d.shift_status === 'string' ? ` · ${d.shift_status}` : '';
+    return `Score ${score}${shift}`;
+  }
+  if (ev.event_type === 'manual_priority_updated') {
+    return d.manual_priority ? 'Marked as emergency priority' : 'Emergency priority removed';
+  }
+  if (ev.event_type === 'research_data_cleared') {
+    return `Removed ${d.deleted_count ?? 0} examination(s)`;
+  }
+  return 'Recorded';
+}
+
+export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metrics, audit }) => {
+  const [auditPage, setAuditPage] = useState(1);
+
+  const stabilityCategories = ['Stable', 'Moderate variability', 'Unstable'];
+  const totalProcessed = metrics?.available_count || 0;
   const ev = metrics?.evaluation ?? null;
 
+  const totalAuditPages = Math.max(1, Math.ceil(audit.length / AUDIT_PAGE_SIZE));
+  const safeAuditPage = Math.min(auditPage, totalAuditPages);
+  const pagedAudit = useMemo(() => {
+    const start = (safeAuditPage - 1) * AUDIT_PAGE_SIZE;
+    return audit.slice(start, start + AUDIT_PAGE_SIZE);
+  }, [audit, safeAuditPage]);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
+      {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#506776]">
-            Governance, telemetry &amp; shift monitoring
-          </p>
-          <h1 className="text-2xl font-bold tracking-tight text-[#102C36] sm:text-3xl">
-            Model Reliability Centre
-          </h1>
-        </div>
+        <h1 className="text-[28px] font-[650] leading-tight tracking-[-0.02em] text-[#172B34]">
+          Model reliability
+        </h1>
         <span
-          className={`rounded-full px-3 py-1 font-mono text-xs font-bold ${
+          className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[13px] font-medium ${
             status?.loaded ? 'bg-[#d7f7ef] text-[#0e4f42]' : 'bg-[#fee4e2] text-[#b42318]'
           }`}
         >
-          {status?.loaded ? `Checkpoint Loaded · ${status.device.toUpperCase()}` : 'Model Unavailable'}
+          <span className={`h-2 w-2 rounded-full ${status?.loaded ? 'bg-[#12b76a]' : 'bg-[#f04438]'}`} />
+          {status?.loaded ? 'Model available' : 'Model unavailable'}
         </span>
       </div>
 
+      {/* Top Grid: Model Overview & Model Evaluation */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Runtime & Model Provenance */}
-        <div className="rounded-2xl border border-[#DAE2E6] bg-white p-5">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#506776]">
-            Runtime provenance
-          </div>
-          <h2 className="mt-0.5 text-lg font-bold text-[#102C36]">Pretrained Model &amp; Telemetry</h2>
-          <div className="mt-3 divide-y divide-[#e6edef] text-xs">
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Model name</span>
-              <span className="font-mono font-semibold text-[#102C36]">{status?.model_name ?? '—'}</span>
+        {/* Model Overview */}
+        <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
+          <h2 className="text-[18px] font-semibold text-[#172B34]">Model overview</h2>
+          <div className="mt-4 divide-y divide-[#E1E7EB] text-[14px]">
+            <div className="flex justify-between py-2.5">
+              <span className="text-[#526572]">Model</span>
+              <span className="font-medium text-[#172B34]">{status?.model_name ?? '—'}</span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Checkpoint</span>
-              <span className="font-mono text-[#102C36]">{status?.checkpoint ?? '—'}</span>
+            <div className="flex justify-between py-2.5">
+              <span className="text-[#526572]">Device</span>
+              <span className="font-medium uppercase text-[#172B34]">{status?.device ?? '—'}</span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Compute device</span>
-              <span className="font-mono text-[#102C36]">{status?.device ?? '—'}</span>
-            </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Processed examinations</span>
-              <span className="font-mono font-bold text-[#102C36] tabular-nums">
+            <div className="flex justify-between py-2.5">
+              <span className="text-[#526572]">Examinations</span>
+              <span className="font-semibold text-[#172B34] tabular-nums">
                 {metrics?.processed_count ?? 0}
               </span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Average inference latency</span>
-              <span className="font-mono text-[#102C36] tabular-nums">
+            <div className="flex justify-between py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[#526572]">
+                Average inference time
+                <InfoTooltip text="Time taken by the model to process an examination." />
+              </span>
+              <span className="font-medium text-[#172B34] tabular-nums">
                 {metrics?.avg_inference_latency_ms !== null && metrics?.avg_inference_latency_ms !== undefined
                   ? `${metrics.avg_inference_latency_ms} ms`
                   : '—'}
               </span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Reference embedding size</span>
-              <span className="font-mono text-[#102C36] tabular-nums">
-                {metrics?.reference_size ?? 0} images
+            <div className="flex justify-between py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[#526572]">
+                Reference images
+                <InfoTooltip text="Compares the image with the reference dataset." />
+              </span>
+              <span className="font-medium text-[#172B34] tabular-nums">
+                {metrics?.reference_size ?? 0}
               </span>
             </div>
-            <div className="flex justify-between py-2">
-              <span className="text-[#506776]">Distribution unfamiliarity warnings</span>
-              <span className="font-mono font-bold text-[#963d16] tabular-nums">
+            <div className="flex justify-between py-2.5">
+              <span className="text-[#526572]">Distribution alerts</span>
+              <span className="font-semibold text-[#963d16] tabular-nums">
                 {metrics?.distribution_warning_count ?? 0}
               </span>
             </div>
           </div>
+
+          <details className="mt-3 border-t border-[#E1E7EB] pt-3 text-[13px] text-[#526572]">
+            <summary className="cursor-pointer font-medium text-[#172B34]">Technical details</summary>
+            <div className="mt-2 space-y-1">
+              <div className="flex justify-between gap-2">
+                <span>Checkpoint identifier</span>
+                <span className="text-right text-[#172B34]">{status?.checkpoint ?? '—'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span>Available devices</span>
+                <span className="text-[#172B34]">
+                  {status?.available_devices
+                    ? Object.entries(status.available_devices)
+                        .filter(([, ok]) => ok)
+                        .map(([k]) => k.toUpperCase())
+                        .join(', ')
+                    : '—'}
+                </span>
+              </div>
+            </div>
+          </details>
         </div>
 
-        {/* Labelled Evaluation Status */}
-        <div className="rounded-2xl border border-[#DAE2E6] bg-white p-5">
-          <div className="font-mono text-[10px] font-bold uppercase tracking-wider text-[#506776]">
-            Held-out validation
+        {/* Model Evaluation & Prediction Stability */}
+        <div className="space-y-5">
+          <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
+            <h2 className="text-[18px] font-semibold text-[#172B34]">Model evaluation</h2>
+            {ev ? (
+              <div className="mt-3 space-y-2 text-[14px] tabular-nums">
+                <div className="rounded-lg bg-[#fff3e0] px-3 py-1.5 text-[13px] text-[#8c450c]">
+                  {ev.exploratory ? 'Exploratory evaluation' : 'Held-out evaluation'} · {ev.sample_count} images
+                </div>
+                <div className="divide-y divide-[#E1E7EB]">
+                  <div className="flex justify-between py-2"><span>Sensitivity</span><strong>{ev.sensitivity.toFixed(3)}</strong></div>
+                  <div className="flex justify-between py-2"><span>Specificity</span><strong>{ev.specificity.toFixed(3)}</strong></div>
+                  <div className="flex justify-between py-2"><span>F1 score</span><strong>{ev.f1.toFixed(3)}</strong></div>
+                  <div className="flex justify-between py-2"><span>AUROC</span><strong>{ev.auroc !== null ? ev.auroc.toFixed(3) : 'Single class'}</strong></div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 rounded-xl border border-[#E1E7EB] bg-[#F5F7F9] p-4">
+                <div className="text-[15px] font-semibold text-[#172B34]">Evaluation pending</div>
+                <p className="mt-1 text-[14px] text-[#526572]">
+                  A labelled test dataset is required to calculate performance metrics.
+                </p>
+              </div>
+            )}
           </div>
-          <h2 className="mt-0.5 text-lg font-bold text-[#102C36]">Labelled Evaluation Metrics</h2>
-          {ev ? (
-            <div className="mt-3 space-y-2 text-xs">
-              <div className="rounded-lg bg-[#fff3e0] px-3 py-1.5 text-[#8c450c]">
-                {ev.exploratory ? 'Exploratory technical evaluation' : 'Held-out evaluation'} · n = {ev.sample_count}
-              </div>
-              <div className="divide-y divide-[#e6edef] tabular-nums">
-                <div className="flex justify-between py-2"><span>Sensitivity</span><strong className="font-mono">{ev.sensitivity}</strong></div>
-                <div className="flex justify-between py-2"><span>Specificity</span><strong className="font-mono">{ev.specificity}</strong></div>
-                <div className="flex justify-between py-2"><span>F1 Score</span><strong className="font-mono">{ev.f1}</strong></div>
-                <div className="flex justify-between py-2"><span>AUROC</span><strong className="font-mono">{ev.auroc ?? 'N/A (single class)'}</strong></div>
-              </div>
+
+          {/* Compact Prediction Stability Bars */}
+          <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-[18px] font-semibold text-[#172B34]">Prediction stability</h2>
+              <InfoTooltip text="Measures how consistently the model responds to small image variations." />
             </div>
-          ) : (
-            <div className="mt-4 rounded-xl border border-dashed border-[#c9d6da] bg-[#f7f9fa] p-6 text-center">
-              <p className="font-mono text-xs font-bold uppercase text-[#102C36]">Evaluation pending</p>
-              <p className="mt-1 text-xs text-[#506776]">
-                No separate labelled evaluation dataset has been evaluated yet. Unlabelled clinical uploads are never
-                used to report accuracy, AUROC, sensitivity, or specificity.
-              </p>
+            <div className="mt-4 space-y-3">
+              {stabilityCategories.map((label) => {
+                const count = metrics?.stability_counts?.[label] ?? 0;
+                const pct = totalProcessed > 0 ? Math.round((count / totalProcessed) * 100) : 0;
+                return (
+                  <div key={label} className="space-y-1">
+                    <div className="flex justify-between text-[14px] tabular-nums">
+                      <span className="text-[#172B34]">{label}</span>
+                      <span className="font-medium text-[#172B34]">{count}</span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#eef2f5]">
+                      <div
+                        className="h-full rounded-full bg-[#102F39]"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* Prediction Stability Chart */}
-      <div className="rounded-2xl border border-[#DAE2E6] bg-white p-5">
-        <h2 className="text-base font-bold text-[#102C36]">TTA Prediction Stability Distribution</h2>
-        <p className="mt-0.5 text-xs text-[#506776]">
-          Counts of processed examinations by test-time augmentation intensity-perturbation stability.
-        </p>
-        <div className="mt-4 h-52 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={stabilityData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e6edef" />
-              <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#506776' }} />
-              <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#506776' }} />
-              <Tooltip />
-              <Bar dataKey="count" name="Examinations" fill="#102C36" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      {/* Audit Log */}
-      <div className="rounded-2xl border border-[#DAE2E6] bg-white p-5">
-        <h2 className="mb-3 text-base font-bold text-[#102C36]">Persistent Audit Trail ({audit.length})</h2>
-        <div className="max-h-64 overflow-y-auto rounded-xl border border-[#e6edef]">
-          <table className="w-full border-collapse text-left text-xs">
+      {/* Activity History */}
+      <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
+        <h2 className="mb-3 text-[18px] font-semibold text-[#172B34]">Activity history ({audit.length})</h2>
+        <div className="overflow-x-auto rounded-xl border border-[#E1E7EB]">
+          <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#e6edef] bg-[#f7f9fa] font-mono text-[10px] uppercase tracking-wider text-[#506776]">
-                <th className="px-3 py-2">Timestamp</th>
-                <th className="px-3 py-2">Event</th>
-                <th className="px-3 py-2">Case</th>
-                <th className="px-3 py-2">Details</th>
+              <tr className="border-b border-[#E1E7EB] bg-[#F5F7F9] text-[13px] font-semibold text-[#526572]">
+                <th className="px-3.5 py-2.5">Date/time</th>
+                <th className="px-3.5 py-2.5">Activity</th>
+                <th className="px-3.5 py-2.5">Case ID</th>
+                <th className="px-3.5 py-2.5">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#e6edef]">
-              {audit.length === 0 ? (
+            <tbody className="divide-y divide-[#E1E7EB] text-[14px]">
+              {pagedAudit.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-3 py-4 text-center text-[#506776]">
-                    No audit events recorded yet.
+                  <td colSpan={4} className="px-3.5 py-6 text-center text-[#526572]">
+                    No activity recorded yet.
                   </td>
                 </tr>
               ) : (
-                audit.map((evItem) => (
+                pagedAudit.map((evItem) => (
                   <tr key={evItem.id}>
-                    <td className="px-3 py-2 font-mono text-[#506776]">
-                      {new Date(evItem.created_at).toLocaleTimeString()}
+                    <td className="px-3.5 py-2.5 text-[#526572] tabular-nums">
+                      {new Date(evItem.created_at).toLocaleString()}
                     </td>
-                    <td className="px-3 py-2 font-mono font-semibold text-[#102C36]">{evItem.event_type}</td>
-                    <td className="px-3 py-2 font-mono">{evItem.case_code ?? '—'}</td>
-                    <td className="max-w-md truncate px-3 py-2 font-mono text-[11px] text-[#506776]">
-                      {JSON.stringify(evItem.details)}
+                    <td className="px-3.5 py-2.5 font-medium text-[#172B34]">
+                      {EVENT_LABELS[evItem.event_type] || 'System event'}
                     </td>
+                    <td className="px-3.5 py-2.5 font-medium text-[#172B34] tabular-nums">
+                      {evItem.case_code ?? '—'}
+                    </td>
+                    <td className="px-3.5 py-2.5 text-[#526572]">{formatAuditDetails(evItem)}</td>
                   </tr>
                 ))
               )}
             </tbody>
           </table>
         </div>
+
+        {audit.length > AUDIT_PAGE_SIZE && (
+          <div className="mt-3 flex items-center justify-between text-[13px] text-[#526572]">
+            <span className="tabular-nums">
+              Page {safeAuditPage} of {totalAuditPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safeAuditPage <= 1}
+                onClick={() => setAuditPage(safeAuditPage - 1)}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-2.5 text-[13px] font-medium text-[#172B34] disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" /> Previous
+              </button>
+              <button
+                type="button"
+                disabled={safeAuditPage >= totalAuditPages}
+                onClick={() => setAuditPage(safeAuditPage + 1)}
+                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-2.5 text-[13px] font-medium text-[#172B34] disabled:opacity-40"
+              >
+                Next <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

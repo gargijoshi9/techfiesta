@@ -2,17 +2,12 @@
 Acquire real, publicly available, de-identified frontal chest radiographs
 for VIGIL research prototyping and reference distribution monitoring.
 
-Sources:
-1. TorchXRayVision official public test radiographs (mlmed/torchxrayvision)
-2. IEEE8023 COVID-19 Chest X-Ray Dataset (ieee8023/covid-chestxray-dataset)
-   filtered strictly to frontal PA/AP views with patient-disjoint sample/reference splits.
+When data/samples/manifest.json is present (committed to the repository),
+downloads the exact verified sample and reference files listed in the manifest
+and verifies their SHA-256 hashes. Otherwise builds the source list from
+TorchXRayVision public test images and IEEE8023 frontal chest X-rays.
 
-Creates:
-- data/samples/<filename>
-- data/reference/<filename>
-- data/samples/manifest.json
-
-Rerunning is idempotent and avoids duplicate downloads.
+Rerunning is idempotent and preserves existing local files.
 """
 import csv
 import hashlib
@@ -122,11 +117,36 @@ def _build_source_list(sample_target: int = 10, ref_target: int = 8) -> list[dic
     return sources
 
 
+def _sources_from_manifest() -> list[dict] | None:
+    if not MANIFEST_PATH.exists():
+        return None
+    try:
+        data = json.loads(MANIFEST_PATH.read_text(encoding="utf-8"))
+        entries = data.get("samples", [])
+        if not entries:
+            return None
+        return [
+            {
+                "filename": e["filename"],
+                "url": e["source_url"],
+                "dataset_name": e.get("dataset_name"),
+                "original_id": e.get("original_id"),
+                "ground_truth_label": e.get("ground_truth_label"),
+                "license": e.get("license"),
+                "expected_sha256": e.get("sha256"),
+                "split": e.get("split", "sample"),
+            }
+            for e in entries
+        ]
+    except Exception:
+        return None
+
+
 def download_all() -> dict:
     SAMPLES_DIR.mkdir(parents=True, exist_ok=True)
     REF_DIR.mkdir(parents=True, exist_ok=True)
 
-    sources = _build_source_list()
+    sources = _sources_from_manifest() or _build_source_list()
     headers = {"User-Agent": "VIGIL-Research-Prototype/0.2 (TechFiesta-2027-HC05)"}
     manifest_entries = []
     seen_hashes = set()
@@ -164,6 +184,9 @@ def download_all() -> dict:
             with Image.open(io.BytesIO(raw)) as img:
                 img.verify()
             h = hashlib.sha256(raw).hexdigest()
+            expected = item.get("expected_sha256")
+            if expected and h != expected:
+                print(f"[WARN] Hash mismatch for {item['filename']}: expected {expected[:12]}, got {h[:12]}")
             if h in seen_hashes:
                 continue
             seen_hashes.add(h)

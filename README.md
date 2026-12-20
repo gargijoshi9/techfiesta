@@ -53,15 +53,20 @@ techfiesta/
 
 ## Quick Start
 ```bash
-# 1. Start both FastAPI backend (:8000) and Vite frontend (:5173)
+# 1. Fresh-clone setup (macOS/Linux) — installs deps, DB, model weights, and 22 public samples
+./scripts/setup.sh
 ./scripts/run_dev.sh
+
+# Windows (PowerShell):
+# .\scripts\setup.ps1
+# .\scripts\run_dev.ps1
 
 # 2. Run verification suites
 backend/.venv/bin/pytest backend/tests -v
 cd frontend && npm run build
 node archive/prototype/test.cjs
 ```
-For full environment installation, dataset acquisition, and reference setup, see [docs/guides/SETUP.md](docs/guides/SETUP.md).
+For manual setup and troubleshooting, see [docs/guides/SETUP.md](docs/guides/SETUP.md).
 
 ## Documentation
 - **Setup & Demo**: [Setup Guide](docs/guides/SETUP.md) · [Demo Guide](docs/guides/DEMO_GUIDE.md)

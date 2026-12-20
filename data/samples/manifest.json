@@ -247,8 +247,8 @@
     "total": 22,
     "sample_count": 14,
     "reference_count": 8,
-    "downloaded_now": 21,
-    "already_present": 1,
+    "downloaded_now": 0,
+    "already_present": 22,
     "failed_count": 0
   },
   "failed": []
