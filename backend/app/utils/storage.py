@@ -2,7 +2,7 @@ import re
 from pathlib import Path
 from PIL import Image
 
-from ..config import settings
+from ..core.config import settings
 
 
 def sanitize_stem(name: str) -> str:
@@ -12,14 +12,16 @@ def sanitize_stem(name: str) -> str:
 
 
 def save_upload_image(image_hash: str, image_format: str, raw_bytes: bytes) -> Path:
+    settings.VIGIL_UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
     ext = "png" if image_format.upper() == "PNG" else "jpg"
-    target = settings.VIGIL_STORAGE_DIR / "uploads" / f"{image_hash[:24]}.{ext}"
+    target = settings.VIGIL_UPLOADS_DIR / f"{image_hash[:24]}.{ext}"
     target.write_bytes(raw_bytes)
     return target
 
 
 def save_heatmap_image(case_code: str, image_hash: str, overlay: Image.Image) -> Path:
-    target = settings.VIGIL_STORAGE_DIR / "heatmaps" / f"{case_code}_{image_hash[:12]}_gradcam.png"
+    settings.VIGIL_HEATMAPS_DIR.mkdir(parents=True, exist_ok=True)
+    target = settings.VIGIL_HEATMAPS_DIR / f"{case_code}_{image_hash[:12]}_gradcam.png"
     overlay.save(target, format="PNG")
     return target
 

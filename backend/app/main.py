@@ -2,11 +2,11 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import analysis, cases, dashboard, health, queue
-from .config import settings
-from .database import Base, SessionLocal, engine
+from .api.routes import analysis, cases, dashboard, health, queue
+from .core.config import settings
+from .db.database import Base, SessionLocal, engine
 from .models import ModelMetadata
-from .services.inference import model_service
+from .ml.inference import model_service
 
 
 @asynccontextmanager

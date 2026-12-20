@@ -4,7 +4,7 @@ from typing import Optional
 import numpy as np
 import torch
 
-from ..config import settings
+from ..core.config import settings
 
 
 MIN_REFERENCE_COUNT = 5

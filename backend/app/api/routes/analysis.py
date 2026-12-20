@@ -2,12 +2,12 @@ from pathlib import Path
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from ..config import settings
-from ..database import get_db
-from ..models import ModelPrediction
-from ..schemas import ModelStatusOut
-from ..services.distribution_shift import _reference_file
-from ..services.inference import model_service
+from ...core.config import settings
+from ...db.database import get_db
+from ...models import ModelPrediction
+from ...schemas import ModelStatusOut
+from ...ml.distribution_shift import _reference_file
+from ...ml.inference import model_service
 
 router = APIRouter(prefix="/api/model", tags=["model"])
 

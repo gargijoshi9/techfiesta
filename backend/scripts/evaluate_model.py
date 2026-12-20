@@ -11,9 +11,9 @@ from sklearn.metrics import confusion_matrix, f1_score, roc_auc_score
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import settings
-from app.services.inference import model_service
-from app.services.preprocessing import preprocess_radiograph
+from app.core.config import settings
+from app.ml.inference import model_service
+from app.ml.preprocessing import preprocess_radiograph
 
 
 def main() -> None:

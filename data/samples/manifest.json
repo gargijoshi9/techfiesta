@@ -1,0 +1,255 @@
+{
+  "samples": [
+    {
+      "filename": "xrv_00000001_000.png",
+      "local_path": "data/samples/xrv_00000001_000.png",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/00000001_000.png",
+      "dataset_name": "TorchXRayVision Public Test (NIH ChestX-ray8)",
+      "original_id": "00000001_000",
+      "ground_truth_label": null,
+      "license": "NIH Clinical Center public research / TorchXRayVision Apache-2.0",
+      "sha256": "c8cbe59e6b9b186060dc68e63965658fa6b5b3ada6648d25c189b8b69b43cd4c",
+      "split": "sample"
+    },
+    {
+      "filename": "xrv_00027426_000.png",
+      "local_path": "data/samples/xrv_00027426_000.png",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/00027426_000.png",
+      "dataset_name": "TorchXRayVision Public Test (NIH ChestX-ray8)",
+      "original_id": "00027426_000",
+      "ground_truth_label": null,
+      "license": "NIH Clinical Center public research / TorchXRayVision Apache-2.0",
+      "sha256": "c03ad7e574b14cf8442e61f9a4e849997b5e09f645ece069b714e5d4c5d8a2c2",
+      "split": "sample"
+    },
+    {
+      "filename": "xrv_16747_3_1.jpg",
+      "local_path": "data/samples/xrv_16747_3_1.jpg",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/16747_3_1.jpg",
+      "dataset_name": "TorchXRayVision Public Test",
+      "original_id": "16747_3_1",
+      "ground_truth_label": null,
+      "license": "TorchXRayVision Apache-2.0 public test sample",
+      "sha256": "17dae3a0d41049d5582fb3c05fddaf57a854839f58bb89f55e888be262659d34",
+      "split": "sample"
+    },
+    {
+      "filename": "xrv_covid_19_pneumonia_58_prior.jpg",
+      "local_path": "data/samples/xrv_covid_19_pneumonia_58_prior.jpg",
+      "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/covid-19-pneumonia-58-prior.jpg",
+      "dataset_name": "TorchXRayVision Public Test",
+      "original_id": "covid-19-pneumonia-58-prior",
+      "ground_truth_label": null,
+      "license": "TorchXRayVision Apache-2.0 public test sample",
+      "sha256": "8b4942ea85038f69db84a9336961d355eb3ad08a65129647e42aa6e211e8a764",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
+      "local_path": "data/samples/ieee_auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "9d9194336e3d6152ff348289a711e37eebf6444e9e166472ba5fcef36a485f9d",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_nejmc2001573_f1a.jpeg",
+      "local_path": "data/samples/ieee_nejmc2001573_f1a.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nejmc2001573_f1a.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "nejmc2001573_f1a.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "d00f286a259594a2593ec74d7d12c5e93db9c3b28cc97a5306fec511c1e4d7e3",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_ARDSSevere.png",
+      "local_path": "data/samples/ieee_ARDSSevere.png",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ARDSSevere.png",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "ARDSSevere.png",
+      "ground_truth_label": "Pneumonia",
+      "license": "CC BY-SA",
+      "sha256": "6f078c56b9dccd6977ca031056dd5860e60ca940668a36bf563f88210943cbdb",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_lancet-case2a.jpg",
+      "local_path": "data/samples/ieee_lancet-case2a.jpg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/lancet-case2a.jpg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "lancet-case2a.jpg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "ea8d33e09a382cf4d3f3644af8a19466c0f205b19bacb556b5f45d594e9f5cdf",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/SARS",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "08d17a7ece4768960aa6d6eeb93bc4014dfb83e792717ebfc8a0fd83f069b312",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/SARS",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "af6a977477d4a81d1430696e858c9b00cecfc7c41b43777209f590616381eda4",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/SARS",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "3ec76f2bb9ec9cac240d7d3bfbe1427e1697799e0fb17b5f03166eb9cc251d0a",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/SARS",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "408b170bf0d2c20d62defb4cbe93ca1a9b08c9031b13480af72a195d44e9f07b",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/SARS",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "bcba0c7dc15f88fecca56a4bb705c5163e260a70ae7efac147c40f7bad266781",
+      "split": "sample"
+    },
+    {
+      "filename": "ieee_1-s2.0-S0140673620303706-fx1_lrg.jpg",
+      "local_path": "data/samples/ieee_1-s2.0-S0140673620303706-fx1_lrg.jpg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/1-s2.0-S0140673620303706-fx1_lrg.jpg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "1-s2.0-S0140673620303706-fx1_lrg.jpg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "3bdbfab13ff3cf1778d04ae7f4950f333d99800f77585aa22c8a655acc5a6b22",
+      "split": "sample"
+    },
+    {
+      "filename": "ref_ieee_nCoV-radiol.2020200269.fig1-day7.jpeg",
+      "local_path": "data/reference/ref_ieee_nCoV-radiol.2020200269.fig1-day7.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nCoV-radiol.2020200269.fig1-day7.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "nCoV-radiol.2020200269.fig1-day7.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "fbba7654b60f4e7d36f675ea81a2fafbd43b77e8968700bf3c43cca30d94c40a",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_nejmoa2001191_f1-PA.jpeg",
+      "local_path": "data/reference/ref_ieee_nejmoa2001191_f1-PA.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nejmoa2001191_f1-PA.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "nejmoa2001191_f1-PA.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "bb44d5415706296cb711b637491e79208685c869dea12efd243c50043e910a8f",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_ryct.2020200034.fig2.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200034.fig2.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200034.fig2.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "ryct.2020200034.fig2.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "9b56f44d3846e4919d882239491c8f3032a707e304f26a53565a4a3c2a0b78c0",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_ryct.2020200034.fig5-day0.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200034.fig5-day0.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200034.fig5-day0.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "ryct.2020200034.fig5-day0.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "8e6a7340098475a81fa7d13e99ec29fa399ff51c7684af377ba6418c0c176581",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_ryct.2020200028.fig1a.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200028.fig1a.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200028.fig1a.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "ryct.2020200028.fig1a.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "3c176b54f4d36bcf57bf36a4c0e6909a5f1170fd25a777360edb82333280c068",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_jkms-35-e79-g001-l-a.jpg",
+      "local_path": "data/reference/ref_ieee_jkms-35-e79-g001-l-a.jpg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/jkms-35-e79-g001-l-a.jpg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "jkms-35-e79-g001-l-a.jpg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "CC BY-NC-SA",
+      "sha256": "1474da7e8481b6b0f82c96e0ceb8e79b7791d080c1765adc0f71966d10cfbaf5",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_radiol.2020200490.fig3.jpeg",
+      "local_path": "data/reference/ref_ieee_radiol.2020200490.fig3.jpeg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/radiol.2020200490.fig3.jpeg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "radiol.2020200490.fig3.jpeg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "Public research dataset (ieee8023/covid-chestxray-dataset)",
+      "sha256": "6eb721f60cf7d70ca55beebb2596dd43cb47fe38e3b5d18bf0290f45a99cad97",
+      "split": "reference"
+    },
+    {
+      "filename": "ref_ieee_1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
+      "local_path": "data/reference/ref_ieee_1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
+      "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
+      "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
+      "original_id": "1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
+      "ground_truth_label": "Pneumonia/Viral/COVID-19",
+      "license": "CC BY-NC-ND",
+      "sha256": "a5eb82134592746e6e8e51e5c0348c525b7117a115987d809b9149fdb825bdec",
+      "split": "reference"
+    }
+  ],
+  "summary": {
+    "total": 22,
+    "sample_count": 14,
+    "reference_count": 8,
+    "downloaded_now": 21,
+    "already_present": 1,
+    "failed_count": 0
+  },
+  "failed": []
+}

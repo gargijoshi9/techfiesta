@@ -1,12 +1,12 @@
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
-from ..config import settings
-from ..database import get_db
-from ..models import AuditEvent, Examination, ModelPrediction, ReviewHistory
-from ..schemas import AuditEventOut, DashboardStatsOut
-from ..services.inference import model_service
-from ..services.scheduler import compute_wait_seconds, is_flagged
+from ...core.config import settings
+from ...db.database import get_db
+from ...models import AuditEvent, Examination, ModelPrediction, ReviewHistory
+from ...schemas import AuditEventOut, DashboardStatsOut
+from ...ml.inference import model_service
+from ...services.scheduler import compute_wait_seconds, is_flagged
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 

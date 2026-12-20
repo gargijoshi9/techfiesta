@@ -8,11 +8,11 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import settings
-from app.services.gradcam import generate_gradcam_overlay
-from app.services.inference import model_service
-from app.services.preprocessing import preprocess_radiograph
-from app.services.uncertainty import estimate_uncertainty_tta
+from app.core.config import settings
+from app.ml.gradcam import generate_gradcam_overlay
+from app.ml.inference import model_service
+from app.ml.preprocessing import preprocess_radiograph
+from app.ml.uncertainty import estimate_uncertainty_tta
 
 
 def main() -> None:

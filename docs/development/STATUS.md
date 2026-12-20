@@ -1,17 +1,19 @@
 # Current Handoff
 
-Done (Full End-to-End Implementation):
-- **Backend (`backend/`)**: FastAPI + SQLAlchemy + SQLite (`vigil.db`), TorchXRayVision `densenet121-res224-chex` on Apple `mps` (~25.4 ms avg latency), genuine coordinate-aligned Grad-CAM (`gradcam.py`), intensity-only TTA prediction stability (`uncertainty.py`), k-NN cosine distance distribution shift monitor (`distribution_shift.py`), and atomic VIGIL bounded-displacement scheduler (`scheduler.py`).
-- **Dataset (`data/`)**: Acquired `22` real de-identified frontal chest X-rays (`14` samples + `8` patient-disjoint reference images) with `data/samples/manifest.json` and `data/reference/reference_embeddings.npz`.
-- **Frontend (`frontend/`)**: React + TypeScript + Vite + Tailwind CSS + Lucide + Recharts workstation with 4 backend-driven screens (Radiologist Worklist, AI Examination Studio with zoom/pan/windowing/Grad-CAM opacity, Retrospective Queue Policy Comparison, and Model Reliability Centre).
-- **Offline Fallback**: Original self-contained `index.html` preserved at root and archived at `archive/index_offline_fallback.html`.
+Done (Repository Restructuring & Refactoring):
+- **Root Cleanup**: Organized root to `backend/`, `frontend/`, `data/`, `docs/`, `scripts/`, `tests/`, `archive/`, `.gitignore`, `AGENTS.md`, `CLAUDE.md`, `LICENSE`, `README.md`.
+- **Documentation (`docs/`)**: Grouped into `docs/product/` (`PRD.md`, `DESIGN.md`, `PLAN.md`), `docs/technical/` (`CONTRACT.md`, `DATASET.md`, `MODEL_CARD.md`), `docs/guides/` (`SETUP.md`, `DEMO_GUIDE.md`), and `docs/development/` (`STATUS.md`, `TEST_RESULTS.md`). Updated `AGENTS.md`, `CLAUDE.md`, and `README.md`.
+- **Data & Runtime Storage (`data/`)**: Consolidated `samples/`, `reference/`, `evaluation/`, `weights/`, `uploads/`, `heatmaps/`, and `database/vigil.db` under `data/` using centralized `pathlib.Path` settings in `backend/app/core/config.py` (CWD-independent, auto-creates missing runtime dirs).
+- **Backend (`backend/app/`)**: Refactored into `api/routes/`, `core/`, `db/`, `models/`, `schemas/`, `services/` (`scheduler.py`, `ingestion.py`), `ml/` (`inference.py`, `preprocessing.py`, `gradcam.py`, `uncertainty.py`, `distribution_shift.py`), and `utils/`.
+- **Frontend (`frontend/src/`)**: Extracted `components/layout/Header.tsx` and `utils/format.ts` while preserving the exact UI, Tailwind styling, and centralized `services/api.ts`.
+- **Scripts & Legacy Archive**: Moved `run_dev.sh` to `scripts/run_dev.sh` (resolves repo root from script location) and archived `index.html`, `test.cjs`, and `smoke.py` in `archive/prototype/`.
 
 Verification:
-- `node test.cjs` passed (`Queue checks passed`).
 - `backend/.venv/bin/pytest backend/tests -v` passed (`3 passed`).
 - `cd frontend && npm run build` passed (`tsc -b && vite build`).
-- `verify_model.py`, `prepare_reference.py`, and end-to-end `POST /api/cases/import-samples` (14 real radiographs) all passed.
-- Skipped: Playwright/Chrome DevTools browser visual checks (Playwright and Chrome remote debugging unavailable in this environment) and SIIM-ACR Kaggle download/evaluation (no `~/.kaggle` credentials configured).
+- `node archive/prototype/test.cjs` passed (`Queue checks passed`).
+- `verify_model.py`, end-to-end sample import (`14` real radiographs), heatmap retrieval, scheduling, and `scripts/run_dev.sh` startup verified.
+- Skipped: Playwright/Chrome DevTools browser visual checks (Playwright and Chrome remote debugging unavailable in this environment).
 
 Next exact step:
-- Run `./run_dev.sh` and open `http://127.0.0.1:5173` in a browser for live visual inspection and hackathon demonstration.
+- Run `./scripts/run_dev.sh` and open `http://127.0.0.1:5173` for live demonstration.

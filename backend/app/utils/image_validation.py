@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ..config import settings
+from ..core.config import settings
 
 
 ALLOWED_FORMATS = {"PNG", "JPEG"}

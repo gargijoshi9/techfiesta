@@ -5,7 +5,7 @@ from typing import Optional
 import torch
 import torchxrayvision as xrv
 
-from ..config import settings
+from ..core.config import settings
 from .preprocessing import PreprocessResult
 
 

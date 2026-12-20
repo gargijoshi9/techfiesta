@@ -1,1 +1,1 @@
-Read AGENTS.md first and follow its project workflow. Current handoff lives in STATUS.md.
+Read `AGENTS.md` first and follow its workflow. Current handoff lives in `docs/development/STATUS.md`.

@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from ..database import get_db
-from ..schemas import HealthOut
-from ..services.inference import model_service
+from ...db.database import get_db
+from ...schemas import HealthOut
+from ...ml.inference import model_service
 
 router = APIRouter(prefix="/api", tags=["health"])
 

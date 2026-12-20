@@ -1,41 +1,74 @@
-# VIGIL — Uncertainty-Aware Medical Imaging Triage (HC-05)
+# VIGIL — Uncertainty-Aware Medical Imaging Triage
 
-Research prototype for **PICT TechFiesta 2027 (Problem Statement HC-05)**: bounded-displacement radiologist worklist triage with real pretrained chest X-ray inference, Grad-CAM attribution, TTA prediction stability, and reference-based distribution shift monitoring.
+**PICT TechFiesta 2027 · Problem Statement HC-05 (AI-Powered Medical Imaging Triage)**
 
-> **Research use only**: Not for autonomous diagnosis, patient-facing advice, or clinical deployment. Every radiograph requires human radiologist review.
+VIGIL is a radiologist triage workstation prototype combining pretrained chest radiograph inference, genuine Grad-CAM attribution, test-time augmentation (TTA) stability, reference-based distribution shift monitoring, and a **bounded-displacement scheduling engine** that prevents false-negative cases from being indefinitely overtaken by routine AI flags.
+
+> **Research Prototype Disclaimer**: For research and hackathon demonstration only using de-identified public radiographs. Not for autonomous diagnosis, clinical decision-making, or deployment. Every examination requires human radiologist review.
+
+## Core Features
+- **Radiologist Worklist**: Backend-driven queue (`SQLite` + `FastAPI`), single/batch X-ray upload, real public sample import, manual override, and clinician emergency priority.
+- **Bounded-Displacement Scheduler**: Caps routine AI promotions (`cap = 2` default), protects waiting cases from repeated overtaking, and records displaced case IDs and reasons in an audit log.
+- **AI Examination Studio**: Interactive dark radiograph viewer with zoom, pan, brightness/contrast windowing, and coordinate-aligned Grad-CAM opacity overlay.
+- **Uncertainty & Shift Monitoring**: 5-pass intensity-only TTA stability proxy and k-NN (`k=3`) cosine distance check against patient-disjoint reference embeddings.
+- **Retrospective Queue Policy Comparison**: Compares FIFO, unbounded AI flags-first, and VIGIL bounded displacement on recorded database examinations.
+- **Model Reliability Centre**: Live device telemetry, inference latency, TTA stability distribution, honest `Evaluation pending` state, and persistent audit trail.
+
+## Technology Stack
+- **Backend**: Python 3.13, FastAPI, Uvicorn, SQLAlchemy, SQLite, Pydantic
+- **ML / Vision**: PyTorch, TorchVision, TorchXRayVision (`densenet121-res224-chex`), OpenCV, NumPy, Pillow, scikit-learn
+- **Frontend**: React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Recharts
+
+## Architecture
+`React + Vite Frontend (5173)` → `/api/*` proxy → `FastAPI Routes` → `Scheduler & Ingestion Services` + `TorchXRayVision ML Pipeline (MPS/CUDA/CPU)` → `SQLite (data/database/vigil.db)` & `Local Storage (data/uploads, data/heatmaps)`
+
+## Repository Structure
+```text
+techfiesta/
+├── backend/                # FastAPI app, ML pipeline, services, scripts, pytest suite
+│   ├── app/
+│   │   ├── api/routes/     # HTTP endpoints (cases, queue, dashboard, analysis, health)
+│   │   ├── core/           # Centralized pathlib configuration
+│   │   ├── db/             # SQLAlchemy engine & session management
+│   │   ├── ml/             # Inference, preprocessing, Grad-CAM, TTA, shift monitoring
+│   │   ├── models/         # SQLAlchemy ORM models
+│   │   ├── schemas/        # Pydantic request/response schemas
+│   │   ├── services/       # Bounded-displacement scheduler & ingestion pipeline
+│   │   └── utils/          # Image validation & safe file storage
+│   ├── scripts/            # Dataset download, reference prep, model verification, eval
+│   └── tests/              # Backend API & scheduler pytest suite
+├── frontend/               # React + TypeScript + Vite workstation
+│   └── src/
+│       ├── components/     # Layout & shared UI components
+│       ├── pages/          # Worklist, Studio, Queue Policy, Reliability
+│       ├── services/       # Centralized API client
+│       ├── types/          # TypeScript domain interfaces
+│       └── utils/          # Formatting helpers
+├── data/                   # Datasets, weights, uploads, heatmaps, SQLite DB (gitignored)
+├── docs/                   # Product, technical, guide, and development documentation
+├── scripts/                # Local dev launcher (scripts/run_dev.sh)
+├── tests/                  # Repository-level test directory
+└── archive/prototype/      # Preserved standalone offline prototype (index.html, test.cjs, smoke.py)
+```
 
 ## Quick Start
-
-### 1. Environment & Dependencies
 ```bash
-python3.13 -m venv backend/.venv
-backend/.venv/bin/pip install --upgrade pip
-backend/.venv/bin/pip install -r backend/requirements.txt
-cp backend/.env.example backend/.env
+# 1. Start both FastAPI backend (:8000) and Vite frontend (:5173)
+./scripts/run_dev.sh
 
-cd frontend && npm install && cd ..
-```
-
-### 2. Acquire Real Public Samples & Verify Model
-```bash
-backend/.venv/bin/python backend/scripts/download_samples.py
-backend/.venv/bin/python backend/scripts/verify_model.py
-backend/.venv/bin/python backend/scripts/prepare_reference.py
-```
-
-### 3. Run Backend & Frontend
-```bash
-./run_dev.sh
-```
-- **Frontend**: `http://127.0.0.1:5173`
-- **Backend API & Docs**: `http://127.0.0.1:8000/docs`
-
-### 4. Run Tests
-```bash
-node test.cjs
+# 2. Run verification suites
 backend/.venv/bin/pytest backend/tests -v
 cd frontend && npm run build
+node archive/prototype/test.cjs
 ```
+For full environment installation, dataset acquisition, and reference setup, see [docs/guides/SETUP.md](docs/guides/SETUP.md).
 
-### Offline Fallback
-The original self-contained offline prototype remains preserved at `index.html` and `archive/index_offline_fallback.html`.
+## Documentation
+- **Setup & Demo**: [Setup Guide](docs/guides/SETUP.md) · [Demo Guide](docs/guides/DEMO_GUIDE.md)
+- **Product & Design**: [PRD](docs/product/PRD.md) · [Design System](docs/product/DESIGN.md) · [Plan](docs/product/PLAN.md)
+- **Technical & ML**: [API Contract](docs/technical/CONTRACT.md) · [Model Card](docs/technical/MODEL_CARD.md) · [Dataset Manifest](docs/technical/DATASET.md)
+- **Development**: [Status](docs/development/STATUS.md) · [Test Results](docs/development/TEST_RESULTS.md)
+
+## Dataset & Model Attribution
+- **Model**: TorchXRayVision `densenet121-res224-chex` (Apache-2.0, `mlmed/torchxrayvision`).
+- **Samples**: De-identified public frontal chest radiographs from TorchXRayVision public test samples and `ieee8023/covid-chestxray-dataset` (patient-disjoint sample and reference splits).

@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 
-from ..config import settings
+from ..core.config import settings
 from ..models import AuditEvent, Examination, ReviewHistory
 
 

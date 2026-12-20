@@ -1,6 +1,6 @@
 # VIGIL Live Demo Guide (TechFiesta 2027 · HC-05)
 
-1. **Start the application**: Run `./run_dev.sh` and open `http://127.0.0.1:5173`.
+1. **Start the application**: Run `./scripts/run_dev.sh` and open `http://127.0.0.1:5173`.
 2. **Radiologist Worklist (Empty State → Real Inference)**:
    - Show that the SQLite database starts empty (no synthetic patients).
    - Click **Import real samples** (or **Upload X-ray** with any de-identified PNG/JPEG chest radiograph).

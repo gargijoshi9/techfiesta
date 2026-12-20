@@ -28,10 +28,11 @@ backend/.venv/bin/python backend/scripts/prepare_reference.py
 ```
 
 ## 4. Start Both Servers
+From any directory:
 ```bash
-./run_dev.sh
+./scripts/run_dev.sh
 ```
-Or manually in two terminals:
+Or manually in two terminals from the repository root:
 ```bash
 # Terminal 1 (Backend on :8000)
 cd backend && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -42,7 +43,7 @@ cd frontend && npm run dev -- --host 127.0.0.1 --port 5173
 
 ## 5. Run Tests
 ```bash
-node test.cjs
 backend/.venv/bin/pytest backend/tests -v
 cd frontend && npm run build
+node archive/prototype/test.cjs
 ```

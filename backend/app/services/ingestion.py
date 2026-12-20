@@ -2,17 +2,17 @@ from pathlib import Path
 from typing import Optional
 from sqlalchemy.orm import Session
 
-from ..config import settings
+from ..core.config import settings
 from ..models import AuditEvent, Examination, ModelPrediction
 from ..schemas import ExaminationOut, ModelPredictionOut
 from ..utils.image_validation import ImageValidationError, validate_and_decode_image
 from ..utils.storage import save_heatmap_image, save_upload_image
-from .distribution_shift import check_distribution_shift
-from .gradcam import generate_gradcam_overlay
-from .inference import model_service
-from .preprocessing import preprocess_radiograph
+from ..ml.distribution_shift import check_distribution_shift
+from ..ml.gradcam import generate_gradcam_overlay
+from ..ml.inference import model_service
+from ..ml.preprocessing import preprocess_radiograph
 from .scheduler import compute_wait_seconds, is_flagged
-from .uncertainty import estimate_uncertainty_tta
+from ..ml.uncertainty import estimate_uncertainty_tta
 
 
 def serialize_examination(exam: Examination) -> ExaminationOut:

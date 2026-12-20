@@ -2,17 +2,24 @@ from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+# backend/app/core/config.py -> parents[3] is the repository root
+REPO_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_DIR = REPO_ROOT / "backend"
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=str(BACKEND_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
     VIGIL_ENV: str = "development"
-    VIGIL_DB_URL: str = f"sqlite:///{(BASE_DIR / 'vigil.db').as_posix()}"
-    VIGIL_WEIGHTS_DIR: Path = BASE_DIR.parent / "weights"
-    VIGIL_DATA_DIR: Path = BASE_DIR.parent / "data"
-    VIGIL_STORAGE_DIR: Path = BASE_DIR.parent / "storage"
+    VIGIL_DATA_DIR: Path = REPO_ROOT / "data"
+    VIGIL_DB_URL: str = f"sqlite:///{(REPO_ROOT / 'data' / 'database' / 'vigil.db').as_posix()}"
+    VIGIL_WEIGHTS_DIR: Path = REPO_ROOT / "data" / "weights"
+    VIGIL_UPLOADS_DIR: Path = REPO_ROOT / "data" / "uploads"
+    VIGIL_HEATMAPS_DIR: Path = REPO_ROOT / "data" / "heatmaps"
     VIGIL_MODEL_WEIGHTS: str = "densenet121-res224-chex"
     VIGIL_BYPASS_CAP: int = 2
     VIGIL_FLAG_THRESHOLD: float = 0.50
@@ -25,11 +32,18 @@ class Settings(BaseSettings):
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.VIGIL_CORS_ORIGINS.split(",") if o.strip()]
 
+    def ensure_runtime_dirs(self) -> None:
+        for d in (
+            self.VIGIL_DATA_DIR / "samples",
+            self.VIGIL_DATA_DIR / "reference",
+            self.VIGIL_DATA_DIR / "evaluation",
+            self.VIGIL_DATA_DIR / "database",
+            self.VIGIL_WEIGHTS_DIR,
+            self.VIGIL_UPLOADS_DIR,
+            self.VIGIL_HEATMAPS_DIR,
+        ):
+            d.mkdir(parents=True, exist_ok=True)
+
 
 settings = Settings()
-settings.VIGIL_WEIGHTS_DIR.mkdir(parents=True, exist_ok=True)
-(settings.VIGIL_STORAGE_DIR / "uploads").mkdir(parents=True, exist_ok=True)
-(settings.VIGIL_STORAGE_DIR / "heatmaps").mkdir(parents=True, exist_ok=True)
-(settings.VIGIL_DATA_DIR / "samples").mkdir(parents=True, exist_ok=True)
-(settings.VIGIL_DATA_DIR / "reference").mkdir(parents=True, exist_ok=True)
-(settings.VIGIL_DATA_DIR / "evaluation").mkdir(parents=True, exist_ok=True)
+settings.ensure_runtime_dirs()

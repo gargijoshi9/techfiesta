@@ -9,10 +9,10 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.config import settings
-from app.services.distribution_shift import KNN_K, MIN_REFERENCE_COUNT
-from app.services.inference import model_service
-from app.services.preprocessing import preprocess_radiograph
+from app.core.config import settings
+from app.ml.distribution_shift import KNN_K, MIN_REFERENCE_COUNT
+from app.ml.inference import model_service
+from app.ml.preprocessing import preprocess_radiograph
 
 
 def prepare() -> None:

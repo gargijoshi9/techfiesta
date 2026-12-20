@@ -2,11 +2,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from ..config import settings
-from ..database import get_db
-from ..schemas import QueueComparisonOut, QueueEntryOut, QueueResponse
-from ..services.ingestion import serialize_examination
-from ..services.scheduler import (
+from ...core.config import settings
+from ...db.database import get_db
+from ...schemas import QueueComparisonOut, QueueEntryOut, QueueResponse
+from ...services.ingestion import serialize_examination
+from ...services.scheduler import (
     compare_policies_on_db,
     get_ordered_pending,
     is_flagged,

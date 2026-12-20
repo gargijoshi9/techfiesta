@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { DashboardStats, Examination, QueueResponse, ReviewHistoryItem } from '../types/vigil';
+import { fmtWait } from '../utils/format';
 
 interface WorklistPageProps {
   stats: DashboardStats | null;
@@ -33,13 +34,6 @@ interface WorklistPageProps {
   onTogglePriority: (id: number, current: boolean) => void;
   onRefresh: () => void;
   onClearAll: () => void;
-}
-
-function fmtWait(sec: number): string {
-  if (sec < 60) return `${Math.round(sec)}s`;
-  const m = Math.floor(sec / 60);
-  const s = Math.round(sec % 60);
-  return `${m}m ${s}s`;
 }
 
 export const WorklistPage: React.FC<WorklistPageProps> = ({
