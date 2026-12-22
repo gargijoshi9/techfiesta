@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Any, Optional
 from pydantic import BaseModel, ConfigDict, Field
 from ..services.clinical_priority import PriorityLevel
+from ..ml.region_policy import BodyPart
 
 
 class ModelPredictionOut(BaseModel):
@@ -43,6 +44,9 @@ class ExaminationOut(BaseModel):
     contrast_std: Optional[float] = None
     quality_warnings: list[str] = []
     source_type: str
+    body_part: BodyPart = "unknown"
+    region_source: str = "unassigned"
+    region_version: int = 0
     dataset_name: Optional[str] = None
     ground_truth_label: Optional[str] = None
     upload_timestamp: datetime
@@ -63,6 +67,12 @@ class ExaminationOut(BaseModel):
     is_flagged: bool = False
     image_url: str = ""
     prediction: Optional[ModelPredictionOut] = None
+
+
+class RegionUpdate(BaseModel):
+    body_part: BodyPart
+    expected_version: int = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=500)
 
 
 class QueueEntryOut(BaseModel):
@@ -179,6 +189,7 @@ class ModelStatusOut(BaseModel):
     device: str
     available_devices: dict[str, bool]
     secondary_models: list[dict[str, Any]] = []
+    regional_models: list[dict[str, str]] = []
     pathologies: list[str]
     load_error: Optional[str] = None
     reference_size: int = 0

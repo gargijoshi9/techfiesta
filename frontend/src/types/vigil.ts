@@ -42,6 +42,9 @@ export interface Examination {
   contrast_std: number | null;
   quality_warnings: string[];
   source_type: string;
+  body_part: BodyPart;
+  region_source: string;
+  region_version: number;
   dataset_name: string | null;
   ground_truth_label: string | null;
   upload_timestamp: string;
@@ -130,6 +133,7 @@ export interface QueueComparison {
 }
 
 export interface ModelStatus {
+  regional_models: {region: string; status: string}[];
   loaded: boolean;
   model_name: string;
   checkpoint: string;
@@ -207,3 +211,9 @@ export interface QueueSimulation {
   arrival_mean_seconds: number; service_mean_seconds: number;
   bypass_cap: number; wait_protection_seconds: number; policies: SimulationPolicy[];
 }
+
+export const BODY_PARTS = ['unknown', 'chest', 'hand', 'wrist', 'elbow', 'shoulder', 'forearm', 'humerus', 'finger', 'knee', 'ankle', 'foot', 'hip', 'leg', 'spine'] as const;
+export type BodyPart = typeof BODY_PARTS[number];
+export const regionLabel = (part: BodyPart) => part === 'unknown' ? 'Unassigned' : part[0].toUpperCase() + part.slice(1);
+export const confirmedChest = (exam: Examination) => exam.body_part === 'chest' && ['operator', 'sample_manifest'].includes(exam.region_source);
+export const findingScore = (exam: Examination) => confirmedChest(exam) ? exam.prediction?.pneumothorax_score : exam.prediction?.pathology_scores?.Abnormality;

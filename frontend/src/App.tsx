@@ -7,6 +7,7 @@ import { SimulatorPage } from './pages/SimulatorPage';
 import { ReliabilityPage } from './pages/ReliabilityPage';
 import type {
   AuditEvent,
+  BodyPart,
   DashboardStats,
   Examination,
   ModelMetrics,
@@ -95,11 +96,11 @@ export function App() {
     }
   };
 
-  const handleUploadSingle = async (file: File) => {
+  const handleUploadSingle = async (file: File, bodyPart: BodyPart) => {
     setBusyAction('upload');
     setError(null);
     try {
-      const created = await api.uploadCase(file);
+      const created = await api.uploadCase(file, bodyPart);
       setSelectedId(created.id);
       await loadAll();
     } catch (err) {
@@ -109,11 +110,11 @@ export function App() {
     }
   };
 
-  const handleUploadBatch = async (files: FileList) => {
+  const handleUploadBatch = async (files: FileList, bodyPart: BodyPart) => {
     setBusyAction('batch');
     setError(null);
     try {
-      const res = await api.uploadBatch(files);
+      const res = await api.uploadBatch(files, bodyPart);
       if (res.errors.length > 0) {
         setError(`Batch uploaded ${res.uploaded} file(s) with ${res.errors.length} error(s).`);
       }
@@ -123,6 +124,13 @@ export function App() {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  const handleRegionUpdate = async (id: number, part: BodyPart, version: number, reason: string) => {
+    setBusyAction('region'); setError(null);
+    try { await api.updateRegion(id, part, version, reason); await loadAll(); }
+    catch (err) { setError(err instanceof Error ? err.message : 'Region update failed.'); }
+    finally { setBusyAction(null); }
   };
 
   const handleImportSamples = async () => {
@@ -275,6 +283,7 @@ export function App() {
         {tab !== 'worklist' && error && <p role="alert" className="mb-4 rounded-lg border border-[#f0bfab] bg-white p-3 text-[#963d16]">{error}</p>}
         {tab === 'studio' && (
           <StudioPage
+            onUpdateRegion={handleRegionUpdate}
             cases={cases}
             selectedId={selectedId}
             busyAction={busyAction}

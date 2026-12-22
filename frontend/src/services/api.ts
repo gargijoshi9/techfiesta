@@ -1,5 +1,6 @@
 import type {
   AuditEvent,
+  BodyPart,
   DashboardStats,
   Examination,
   ModelMetrics,
@@ -36,19 +37,23 @@ export const api = {
     const qs = params.toString();
     return request<Examination[]>(`/api/cases${qs ? '?' + qs : ''}`);
   },
-  uploadCase: (file: File) => {
+  uploadCase: (file: File, bodyPart: BodyPart) => {
     const fd = new FormData();
     fd.append('file', file);
+    fd.append('body_part', bodyPart);
     return request<Examination>('/api/cases/upload', { method: 'POST', body: fd });
   },
-  uploadBatch: (files: FileList | File[]) => {
+  uploadBatch: (files: FileList | File[], bodyPart: BodyPart) => {
     const fd = new FormData();
+    fd.append('body_part', bodyPart);
     Array.from(files).forEach((f) => fd.append('files', f));
     return request<{ uploaded: number; results: unknown[]; errors: unknown[] }>('/api/cases/upload-batch', {
       method: 'POST',
       body: fd,
     });
   },
+  suggestAnatomy: (id: number) => request<{status: string; message: string | null; scores: Record<string, number>}>(`/api/cases/${id}/anatomy-suggestion`),
+  updateRegion: (id: number, body_part: BodyPart, expected_version: number, reason: string) => request<Examination>(`/api/cases/${id}/region`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({body_part, expected_version, reason})}),
   importSamples: () =>
     request<{ imported: number; skipped_duplicates: number; errors: unknown[] }>('/api/cases/import-samples', {
       method: 'POST',

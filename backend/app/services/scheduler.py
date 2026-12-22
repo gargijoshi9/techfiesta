@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy import text
 from .queue_policy import QueueCase, choose, displaced_indices, protection
 from .clinical_priority import effective_level
+from ..ml.region_policy import chest_route
 from sqlalchemy.orm import Session, joinedload
 
 from ..core.config import settings
@@ -28,7 +29,8 @@ def compute_wait_seconds(exam: Examination, now: Optional[datetime] = None) -> f
 def is_flagged(exam: Examination, threshold: float) -> bool:
     pred = exam.prediction
     return bool(
-        pred is not None
+        chest_route(exam.body_part, exam.region_source)
+        and pred is not None
         and not exam.needs_manual_review
         and pred.status == "available"
         and pred.pneumothorax_score is not None
@@ -237,7 +239,7 @@ def compare_policies_on_db(db: Session, cap: Optional[int] = None) -> dict:
         {
             "case_code": ex.case_code,
             "arrival_rank": idx + 1,
-            "score": ex.prediction.pneumothorax_score if ex.prediction and ex.prediction.status == "available" else None,
+            "score": ex.prediction.pneumothorax_score if chest_route(ex.body_part, ex.region_source) and ex.prediction and ex.prediction.status == "available" else None,
             "flagged": is_flagged(ex, threshold),
             "manual_priority": effective_level(ex.priority_level, ex.manual_priority) == "emergency",
             "urgent": effective_level(ex.priority_level, ex.manual_priority) == "urgent",

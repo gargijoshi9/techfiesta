@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api.routes import analysis, cases, dashboard, health, queue, triage
 from .core.config import settings
-from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column, ensure_clinical_priority_columns
+from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column, ensure_clinical_priority_columns, ensure_region_columns
 from .models import ModelMetadata
 from .ml.inference import model_service
 
@@ -14,6 +14,7 @@ async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_model_evidence_column()
     ensure_clinical_priority_columns()
+    ensure_region_columns()
     model_service.load()
     db = SessionLocal()
     try:

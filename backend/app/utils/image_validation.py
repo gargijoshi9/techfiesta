@@ -73,7 +73,7 @@ def validate_and_decode_image(raw_bytes: bytes) -> ValidatedImage:
         warnings.append(f"Extremely low contrast detected (std={contrast_std:.1f} < 12.0).")
     aspect = max(width, height) / max(1, min(width, height))
     if aspect > 2.5:
-        warnings.append(f"Unusual aspect ratio ({width}x{height}); verify frontal chest radiograph orientation.")
+        warnings.append(f"Unusual aspect ratio ({width}x{height}); verify anatomical region and radiograph orientation.")
 
     return ValidatedImage(
         pil_image=oriented,

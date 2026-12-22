@@ -28,6 +28,7 @@ function formatAuditDetails(ev: AuditEvent): string {
       : '';
     return `${action}${displaced}`;
   }
+  if (ev.event_type === 'examination_region_updated') return `${d.previous_body_part} → ${d.body_part} · ${d.reason}`;
   if (ev.event_type === 'examination_ingested') {
     const score = typeof d.pneumothorax_score === 'number' ? d.pneumothorax_score.toFixed(3) : 'Unavailable';
     const shift = typeof d.shift_status === 'string' ? ` · ${d.shift_status}` : '';
@@ -73,6 +74,13 @@ export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metric
         </span>
       </div>
 
+      <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5">
+        <h2 className="text-lg font-semibold">Regional model readiness</h2>
+        <p className="my-2 text-sm text-[#526572]">Checkpoint readiness is not clinical validation. Regional results never change AI queue priority. Chest metrics below exclude other regions.</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {status?.regional_models?.map(m => <div key={m.region} className="rounded-lg border p-3 text-sm"><strong className="capitalize">{m.region}</strong><div>{m.status}</div></div>)}
+        </div>
+      </div>
       {/* Top Grid: Model Overview & Model Evaluation */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         {/* Model Overview */}

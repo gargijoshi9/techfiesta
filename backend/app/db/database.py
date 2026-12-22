@@ -56,3 +56,25 @@ def ensure_clinical_priority_columns():
                 priority_reason = COALESCE(priority_reason, 'Migrated clinician emergency flag')
             WHERE manual_priority = TRUE AND priority_level = 'unassigned'
         """))
+
+
+def ensure_region_columns():
+    """Preserve legacy images but require confirmation before AI routing."""
+    with engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.execute(text("BEGIN IMMEDIATE"))
+        columns = {c["name"] for c in inspect(connection).get_columns("examinations")}
+        for name, definition in {
+            "body_part": "VARCHAR(24) NOT NULL DEFAULT 'unknown'",
+            "region_source": "VARCHAR(32) NOT NULL DEFAULT 'unassigned'",
+            "region_version": "INTEGER NOT NULL DEFAULT 0",
+        }.items():
+            if name not in columns:
+                connection.execute(text(f"ALTER TABLE examinations ADD COLUMN {name} {definition}"))
+        if "body_part" not in columns:
+            connection.execute(text("UPDATE examinations SET body_part='chest', region_source='legacy_unconfirmed'"))
+        connection.execute(text("""
+            UPDATE examinations SET needs_manual_review = TRUE
+            WHERE review_status='pending'
+              AND (body_part != 'chest' OR region_source NOT IN ('operator', 'sample_manifest'))
+        """))

@@ -15,9 +15,12 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { ClinicalPriorityPanel, type PriorityActions } from '../components/ClinicalPriorityPanel';
-import type { Examination } from '../types/vigil';
+import { confirmedChest } from '../types/vigil';
+import { AnatomyPanel } from '../components/AnatomyPanel';
+import type { BodyPart, Examination } from '../types/vigil';
 
 interface StudioPageProps extends PriorityActions {
+  onUpdateRegion: (id: number, part: BodyPart, version: number, reason: string) => Promise<void>;
   cases: Examination[];
   selectedId: number | null;
   busyAction: string | null;
@@ -28,6 +31,7 @@ interface StudioPageProps extends PriorityActions {
 }
 
 export const StudioPage: React.FC<StudioPageProps> = ({
+  onUpdateRegion,
   cases,
   selectedId,
   busyAction,
@@ -81,8 +85,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     );
   }
 
-  const pred = exam.prediction;
-  const heatmapAvailable = pred?.heatmap_status === 'available' && !!pred.heatmap_url;
+  const isChest = confirmedChest(exam);
+  const pred = exam.region_source === "legacy_unconfirmed" ? null : exam.prediction;
+  const heatmapAvailable = isChest && pred?.heatmap_status === 'available' && !!pred.heatmap_url;
   const heatmapActive = showHeatmap && heatmapAvailable;
 
   return (
@@ -261,7 +266,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               />
               {heatmapActive && pred?.heatmap_url && (
                 <img
-                  src={pred.heatmap_url}
+                  src={pred.heatmap_url + "?v=" + exam.region_version}
                   alt="Model attribution heatmap"
                   draggable={false}
                   style={{ opacity: heatmapOpacity }}
@@ -329,6 +334,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
         {/* Right: Dark AI Findings Panel */}
         <aside className="space-y-4 rounded-2xl border border-[#193c48] bg-[#102C36] p-5 text-white sm:p-6">
+          <AnatomyPanel key={exam.id + ":" + exam.region_version} exam={exam} disabled={!!busyAction} onUpdate={onUpdateRegion} />
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[18px] font-semibold text-white">AI findings</h2>
             <span className="inline-flex items-center gap-1 rounded-md bg-[#173945] px-2.5 py-1 text-[12px] font-medium text-[#d5ecef]">
@@ -371,6 +377,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             )}
           </div>
 
+          {isChest && <>
           <div className="rounded-xl border border-[#244b58] bg-[#153642] p-4 space-y-3">
             <h3 className="font-semibold text-white">Cross-model agreement</h3>
             {pred?.model_evidence ? (
@@ -519,6 +526,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             </div>
           </details>
 
+          </>}
           <p className="text-[13px] text-[#c5dade]">
             Scores are uncalibrated. Radiologist review is required.
           </p>

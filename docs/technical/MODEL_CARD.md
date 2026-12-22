@@ -22,3 +22,10 @@ The checkpoint outputs 18 CheXpert-aligned labels. VIGIL extracts only trained o
 - A negative or low Pneumothorax score never rules out pathology or labels an exam as normal.
 - **Held-out Evaluation**: Pending. No AUROC, sensitivity, specificity, or calibration error (ECE) is claimed without a separate labelled held-out evaluation set.
 - **Distribution Shift**: Experimental k-NN cosine distance (`k=3`) against `8` patient-disjoint frontal reference radiographs (`LOO 95th-pct threshold = 0.3198`).
+
+## Regional model adapters (Phase 4)
+
+- Optional region-specific ResNet18 binary abnormality classifiers and separate anatomy suggestion classifier, supervised training via scripts/train_regional.py. Checkpoints must contain matching metadata and compatible weights; metadata is not independently authenticated.
+- No trained regional or anatomy weights bundled; missing/wrong weights remain unavailable. No regional score enters the thoracic queue policy. Raw uncalibrated research scores do not diagnose disease, fracture, or severity.
+- Regional inputs: letterboxed 224×224 grayscale converted to RGB and ImageNet normalization; image-level labels required. Validation macro F1 selects checkpoint; test accuracy, macro F1 and binary AUROC reported. Patient-disjoint evaluation and exact duplicate check are enforced; near-duplicate and clinical validation remain to be done.
+- MURA is upper-extremity study-level abnormality data, not a universal fracture dataset. See docs/guides/ANATOMY_PHASE4.md for data restrictions, training and verification.

@@ -4,7 +4,8 @@ from sqlalchemy.orm import Session
 
 from ...core.config import settings
 from ...db.database import get_db
-from ...models import ModelPrediction
+from ...models import ModelPrediction, Examination
+from ...ml.regional_models import statuses
 from ...schemas import ModelStatusOut
 from ...ml.distribution_shift import _reference_file
 from ...ml.inference import model_service
@@ -36,6 +37,7 @@ def get_model_status():
         secondary_models=[{"name": m.name, "checkpoint": m.version, "device": m.device,
                            "loaded": m.model is not None, "error": m.error}
                           for m in model_service.secondary_models],
+        regional_models=statuses(),
         pathologies=model_service.pathologies,
         load_error=model_service.load_error,
         reference_size=_get_reference_size(),
@@ -46,7 +48,7 @@ def get_model_status():
 
 @router.get("/metrics")
 def get_model_metrics(db: Session = Depends(get_db)):
-    preds = db.query(ModelPrediction).all()
+    preds = db.query(ModelPrediction).join(Examination).filter(Examination.body_part == "chest", Examination.region_source.in_(("operator", "sample_manifest"))).all()
     avail = [p for p in preds if p.status == "available"]
     latencies = [p.inference_latency_ms for p in avail if p.inference_latency_ms is not None]
     avg_lat = round(sum(latencies) / len(latencies), 2) if latencies else None

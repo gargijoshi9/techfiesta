@@ -1,5 +1,10 @@
 # Current Handoff
 
+## Phase 4 — Multi-region routing (ZIP, not pushed)
+- Added body-part selection, safe checkpoint routing, anatomy suggestions, reanalysis with audit/versioning, non-destructive migration, regional training and manifest checks.
+- Regional results remain manual-review-only; chest AI queue logic and metrics use confirmed chest examinations only.
+- 38 dependency-free tests passed, Python compilation and frontend build passed. Full API tests await local dependencies. No trained regional/anatomy checkpoints or clinical validation supplied. See docs/guides/ANATOMY_PHASE4.md.
+
 ## Phase 3 — Clinician priority and emergency acknowledgement (ZIP, not pushed)
 - Added operator-assigned unassigned/routine/urgent/emergency severity workflow, reasons and audit history, version checks, acknowledgement, pending counters and queue precedence. Model evidence/reliability remains advisory and no urgency is inferred from scores. Additive schema migration preserves rows and legacy emergency flags; no external notification or authenticated clinician role.
 - Modified models/database/startup/schemas, priority-aware scheduler/policy, serialization, cases/dashboard routes, API tests, App/API/types and Worklist/Studio/Simulator; added priority state/service/routes/panel/tests. See docs/guides/PRIORITY_PHASE3.md.

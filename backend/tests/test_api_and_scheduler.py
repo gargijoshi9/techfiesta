@@ -39,6 +39,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(main_module, "engine", engine)
     monkeypatch.setattr(main_module, "SessionLocal", factory)
     monkeypatch.setattr(settings, "VIGIL_DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "VIGIL_WEIGHTS_DIR", tmp_path / "weights")
     monkeypatch.setattr(settings, "VIGIL_UPLOADS_DIR", tmp_path / "uploads")
     monkeypatch.setattr(settings, "VIGIL_HEATMAPS_DIR", tmp_path / "heatmaps")
     monkeypatch.setattr(settings, "VIGIL_BYPASS_CAP", 2)
@@ -135,7 +136,7 @@ def seed_queue(wait=1):
                              image_path="unused", original_filename="fixture.png",
                              image_format="PNG", width=256, height=256,
                              upload_timestamp=now-timedelta(seconds=wait-i*.01),
-                             needs_manual_review=False)
+                             needs_manual_review=False, body_part="chest", region_source="operator")
             db.add(ex)
             db.flush()
             db.add(ModelPrediction(examination_id=ex.id, model_name="fixture",
@@ -260,3 +261,93 @@ def test_clinical_priority_migration_preserves_legacy(tmp_path, monkeypatch):
         assert rows[1][1] == "unassigned" and rows[1][2] is None
     finally:
         engine.dispose()
+
+def test_region_routing_and_correction(client, monkeypatch):
+    from app.services import ingestion
+    def reject_chest(*args, **kwargs):
+        raise AssertionError("Non-chest images must never enter chest inference")
+    monkeypatch.setattr(ingestion.model_service, "predict", reject_chest)
+    image = _make_png_bytes(seed=812)
+    def upload(part=None):
+        return client.post("/api/cases/upload", files={"file": ("x.png", image, "image/png")},
+                           data={"body_part": part} if part else {})
+    initial = upload().json()
+    assert initial["body_part"] == "unknown"
+    assert initial["prediction"]["pneumothorax_score"] is None
+    assert initial["needs_manual_review"]
+    assert upload("wrist").json()["body_part"] == "unknown"  # duplicate doesn't reroute
+    case_id = initial["id"]
+    url = f"/api/cases/{case_id}/region"
+    payload = {"body_part": "wrist", "expected_version": 0, "reason": "Confirmed wrist"}
+    response = client.post(url, json=payload)
+    assert response.status_code == 200, response.text
+    wrist = response.json()
+    assert wrist["body_part"] == "wrist" and wrist["region_version"] == 1
+    assert wrist["prediction"]["status"] == "unavailable" and wrist["prediction"]["pathology_scores"] == {}
+    assert wrist["prediction"]["pneumothorax_score"] is None and not wrist["is_flagged"]
+    assert wrist["upload_timestamp"] == initial["upload_timestamp"]
+    assert wrist["priority_version"] == initial["priority_version"]
+    assert client.post(url, json=payload).status_code == 409
+    assert client.get(f"/api/cases/{case_id}/anatomy-suggestion").json()["status"] == "unavailable"
+    assert client.get(f"/api/cases/{case_id}/heatmap").status_code == 404
+    assert client.get("/api/model/metrics").json()["processed_count"] == 0
+    assert client.post(f"/api/cases/{case_id}/review", json={"action_type":"manual_override"}).status_code == 200
+    assert client.post(url, json={**payload, "expected_version":1}).status_code == 409
+
+
+def test_valid_regional_score_does_not_promote_queue(client, monkeypatch):
+    from app.ml import regional_models
+    monkeypatch.setattr(regional_models, "predict", lambda *_: {
+        "status":"available", "scores":{"normal":.01,"abnormal":.99}, "version":"test"})
+    response = client.post("/api/cases/upload", files={"file": ("knee.png", _make_png_bytes(seed=813), "image/png")},
+                           data={"body_part":"knee"})
+    assert response.status_code == 200, response.text
+    ex = response.json()
+    assert ex["prediction"]["pathology_scores"]["Abnormality"] == .99
+    assert ex["prediction"]["pneumothorax_score"] is None
+    assert ex["needs_manual_review"] and not ex["is_flagged"]
+    assert ex["priority_level"] == "unassigned"
+
+
+def test_invalid_region(client):
+    assert client.post("/api/cases/upload", files={"file":("x.png", _make_png_bytes(), "image/png")},
+                       data={"body_part":"invalid"}).status_code == 422
+
+def test_region_migration_preserves_legacy(tmp_path, monkeypatch):
+    from sqlalchemy import text
+    engine = create_engine(f"sqlite:///{(tmp_path/'legacy-region.db').as_posix()}")
+    monkeypatch.setattr(db_module, "engine", engine)
+    with engine.begin() as conn:
+        conn.execute(text("CREATE TABLE examinations (id INTEGER PRIMARY KEY, review_status TEXT, needs_manual_review BOOLEAN)"))
+        conn.execute(text("INSERT INTO examinations VALUES (1, 'pending', 0), (2, 'reviewed', 0)"))
+    db_module.ensure_region_columns()
+    db_module.ensure_region_columns()
+    with engine.connect() as conn:
+        rows = conn.execute(text("SELECT body_part, region_source, region_version, needs_manual_review FROM examinations ORDER BY id")).all()
+        assert rows == [("chest", "legacy_unconfirmed", 0, 1), ("chest", "legacy_unconfirmed", 0, 0)]
+    engine.dispose()
+
+
+def test_confirmed_chest_uses_existing_pipeline(client, monkeypatch):
+    from app.ml import regional_models
+    from app.services import ingestion
+    original = ingestion.model_service.predict
+    calls = []
+    def predict(prep):
+        calls.append(True)
+        return original(prep)
+    monkeypatch.setattr(ingestion.model_service, "predict", predict)
+    monkeypatch.setattr(ingestion.model_service, "secondary_models", [])
+    def no_regional(*args):
+        raise AssertionError("Chest must use original model pipeline")
+    monkeypatch.setattr(regional_models, "predict", no_regional)
+    response = client.post("/api/cases/upload",
+                           files={"file":("chest.png", _make_png_bytes(seed=814), "image/png")},
+                           data={"body_part":"chest"})
+    assert response.status_code == 200, response.text
+    ex = response.json()
+    assert ex["body_part"] == "chest" and ex["region_source"] == "operator"
+    assert ex["prediction"]["model_name"] == "densenet121-res224-chex"
+    assert ex["prediction"]["target_finding"] == "Pneumothorax"
+    assert len(calls) == 1
+    assert client.get("/api/model/metrics").json()["processed_count"] == 1

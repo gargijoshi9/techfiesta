@@ -17,7 +17,8 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { ClinicalPriorityPanel, PriorityBadge, type PriorityActions } from '../components/ClinicalPriorityPanel';
-import type { DashboardStats, Examination, QueueResponse, ReviewHistoryItem } from '../types/vigil';
+import { BODY_PARTS, confirmedChest, findingScore, regionLabel } from '../types/vigil';
+import type { BodyPart, DashboardStats, Examination, QueueResponse, ReviewHistoryItem } from '../types/vigil';
 import { fmtWait } from '../utils/format';
 
 interface WorklistPageProps extends PriorityActions {
@@ -37,8 +38,8 @@ interface WorklistPageProps extends PriorityActions {
   onPageChange: (page: number) => void;
   onSelect: (id: number) => void;
   onOpenStudio: (id: number) => void;
-  onUploadSingle: (file: File) => void;
-  onUploadBatch: (files: FileList) => void;
+  onUploadSingle: (file: File, part: BodyPart) => void;
+  onUploadBatch: (files: FileList, part: BodyPart) => void;
   onImportSamples: () => void;
   onReviewSuggested: (id: number) => void;
   onOverrideReview: (id: number) => void;
@@ -75,6 +76,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
   onRefresh,
   onClearAll,
 }) => {
+  const [bodyPart, setBodyPart] = useState<BodyPart>("unknown");
   const [uploadMenuOpen, setUploadMenuOpen] = useState(false);
   const uploadMenuRef = useRef<HTMLDivElement>(null);
   const singleInputRef = useRef<HTMLInputElement>(null);
@@ -153,7 +155,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
-              if (f) onUploadSingle(f);
+              if (f) onUploadSingle(f, bodyPart);
               e.target.value = '';
             }}
           />
@@ -164,11 +166,18 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
             multiple
             className="hidden"
             onChange={(e) => {
-              if (e.target.files?.length) onUploadBatch(e.target.files);
+              if (e.target.files?.length) onUploadBatch(e.target.files, bodyPart);
               e.target.value = '';
             }}
           />
 
+          <label className="text-sm text-[#526572]">
+            Body part (all files in batch)
+            <select className="ml-2 rounded-lg border border-[#E1E7EB] bg-white p-2" value={bodyPart} disabled={!!busyAction}
+              onChange={e => setBodyPart(e.target.value as BodyPart)}>
+              {BODY_PARTS.map(part => <option key={part} value={part}>{regionLabel(part)}{part === 'chest' ? ' (frontal)' : ''}</option>)}
+            </select>
+          </label>
           {/* Upload X-ray Dropdown */}
           <div ref={uploadMenuRef} className="relative">
             <button
@@ -441,7 +450,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                 <thead>
                   <tr className="border-b border-[#E1E7EB] bg-[#F5F7F9] text-[13px] font-semibold text-[#526572]">
                     <th className="px-3.5 py-2.5">Case ID</th>
-                    <th className="px-3.5 py-2.5">Pneumothorax score</th>
+                    <th className="px-3.5 py-2.5">Research finding score</th>
                     <th className="px-3.5 py-2.5">
                       <span className="inline-flex items-center gap-1">
                         Bypasses
@@ -456,7 +465,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                   {pagedCases.map((ex) => {
                     const isSel = selected?.id === ex.id;
                     const isNext = nextEntry?.examination.id === ex.id;
-                    const score = ex.prediction?.pneumothorax_score;
+                    const score = findingScore(ex);
                     return (
                       <tr
                         key={ex.id}
@@ -467,7 +476,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                       >
                         <td className="px-3.5 py-3 font-medium text-[#172B34]">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span>{ex.case_code}</span>
+                            <span>{ex.case_code}</span><span className="text-xs text-[#526572]">{regionLabel(ex.body_part)}{ex.region_source === "legacy_unconfirmed" ? " (unconfirmed)" : ""}</span>
                             {isNext && (
                               <span className="rounded bg-[#d7f7ef] px-1.5 py-0.5 text-[11px] font-medium text-[#0e4f42]">
                                 Next
@@ -626,7 +635,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                 {/* Pneumothorax Raw Score */}
                 <div className="rounded-xl border border-[#244b58] bg-[#153642] p-3.5">
                   <div className="flex items-center justify-between text-[13px]">
-                    <span className="font-medium text-[#9ec0ca]">Pneumothorax score</span>
+                    <span className="font-medium text-[#9ec0ca]">{regionLabel(selected.body_part)} · {confirmedChest(selected) ? "Pneumothorax" : "Abnormality"} score</span>
                     <span className="inline-flex items-center gap-1 text-[12px] text-[#c5dade]">
                       Uncalibrated
                       <InfoTooltip
@@ -636,10 +645,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                     </span>
                   </div>
                   <div className="mt-1 text-[24px] font-semibold text-white tabular-nums">
-                    {selected.prediction?.pneumothorax_score !== null &&
-                    selected.prediction?.pneumothorax_score !== undefined
-                      ? selected.prediction.pneumothorax_score.toFixed(3)
-                      : 'Unavailable'}
+                    {findingScore(selected)?.toFixed(3) ?? "Unavailable"}
                   </div>
                   {selected.prediction?.stability_label && (
                     <div className="mt-1 text-[13px] text-[#c5dade]">

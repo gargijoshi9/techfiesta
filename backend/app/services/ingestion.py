@@ -15,13 +15,15 @@ from ..ml.preprocessing import preprocess_radiograph
 from .scheduler import compute_wait_seconds, is_flagged, protection_reason
 from .clinical_priority import effective_level, review_advisories
 from ..ml.uncertainty import estimate_uncertainty_tta
+from ..ml.region_policy import BODY_PARTS, chest_route
+from ..ml import regional_models
 
 
 def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> ExaminationOut:
     now = now or datetime.now(timezone.utc)
     protected = protection_reason(exam, now)
     pred_out = None
-    if exam.prediction is not None:
+    if exam.prediction is not None and exam.region_source != "legacy_unconfirmed":
         p = exam.prediction
         pred_out = ModelPredictionOut(
             model_name=p.model_name,
@@ -58,6 +60,7 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
         contrast_std=exam.contrast_std,
         quality_warnings=exam.quality_warnings or [],
         source_type=exam.source_type,
+        body_part=exam.body_part, region_source=exam.region_source, region_version=exam.region_version,
         dataset_name=exam.dataset_name,
         ground_truth_label=exam.ground_truth_label,
         upload_timestamp=exam.upload_timestamp,
@@ -70,7 +73,8 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
         priority_updated_at=exam.priority_updated_at,
         emergency_acknowledged_at=exam.emergency_acknowledged_at,
         priority_version=exam.priority_version,
-        review_advisories=review_advisories(exam.prediction, exam.quality_warnings, exam.needs_manual_review),
+        review_advisories=(review_advisories(exam.prediction, exam.quality_warnings, exam.needs_manual_review)
+            if chest_route(exam.body_part, exam.region_source) else [*(exam.quality_warnings or []), "Manual review: anatomy unconfirmed or regional research model not clinically validated"]),
         needs_manual_review=bool(exam.needs_manual_review or exam.prediction is None
                                  or exam.prediction.status != "available"),
         wait_seconds=compute_wait_seconds(exam, now),
@@ -89,6 +93,7 @@ def ingest_radiograph_bytes(
     source_type: str = "upload",
     dataset_name: Optional[str] = None,
     ground_truth_label: Optional[str] = None,
+    body_part: str = "unknown",
     run_tta: bool = True,
     run_gradcam: bool = True,
 ) -> tuple[Examination, bool]:
@@ -97,6 +102,8 @@ def ingest_radiograph_bytes(
     and distribution shift check, then persist to SQLite.
     Returns (Examination, created_new).
     """
+    if body_part not in BODY_PARTS:
+        raise ValueError("Unsupported body part.")
     validated = validate_and_decode_image(raw_bytes)
 
     existing = db.query(Examination).filter(Examination.image_hash == validated.image_hash).first()
@@ -115,6 +122,8 @@ def ingest_radiograph_bytes(
         contrast_std=validated.contrast_std,
         quality_warnings=validated.quality_warnings,
         source_type=source_type,
+        body_part=body_part,
+        region_source=("unassigned" if body_part == "unknown" else "sample_manifest" if source_type == "sample" else "operator"),
         dataset_name=dataset_name,
         ground_truth_label=ground_truth_label,
         review_status="pending",
@@ -126,6 +135,40 @@ def ingest_radiograph_bytes(
     db.flush()
     exam.case_code = f"EX-{exam.id:04d}"
 
+    pred = analyze_region(exam, validated, run_tta, run_gradcam)
+    db.add(pred)
+    db.add(AuditEvent(event_type="examination_ingested", examination_id=exam.id,
+                      case_code=exam.case_code, details={
+        "source_type": source_type, "dataset_name": dataset_name, "body_part": body_part,
+        "inference_status": pred.status, "pneumothorax_score": pred.pneumothorax_score,
+        "heatmap_status": pred.heatmap_status, "shift_status": pred.shift_status,
+        "model_comparison_review_reasons": (pred.model_evidence or {}).get("review_reasons", []),
+    }))
+    db.commit()
+    db.refresh(exam)
+    return exam, True
+
+
+def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
+    if not chest_route(exam.body_part, exam.region_source):
+        exam.needs_manual_review = True
+        part = exam.body_part
+        if part in ("unknown", "chest"):
+            result = {"status": "unavailable", "message": "Confirm the anatomical region first.", "scores": {}}
+        else:
+            result = regional_models.predict(validated.pil_image, part)
+        score = result["scores"].get("abnormal")
+        return ModelPrediction(
+            examination_id=exam.id, model_name=f"resnet18-{part}" if part not in ("unknown", "chest") else "unassigned",
+            model_version=result.get("version", "unavailable"), device="cpu",
+            status=result["status"], error_message=result.get("message"),
+            target_finding="Abnormality" if part not in ("unknown", "chest") else "Not assigned",
+            pneumothorax_score=None, pathology_scores={"Abnormality": score} if score is not None else {},
+            calibrated=False, inference_latency_ms=result.get("latency_ms"),
+            model_evidence=None,
+            heatmap_status="unavailable", shift_status="Not applicable", shift_reference_size=0,
+        )
+    exam.needs_manual_review = False
     # Preprocess and run real inference
     prep = preprocess_radiograph(validated.pil_image)
     inf = model_service.predict(prep)
@@ -143,7 +186,7 @@ def ingest_radiograph_bytes(
             overlay, hm_status = generate_gradcam_overlay(model_service, validated.pil_image, prep, "Pneumothorax")
             heatmap_status = hm_status
             if overlay is not None and hm_status == "available":
-                hm_path = save_heatmap_image(exam.case_code, exam.image_hash, overlay)
+                hm_path = save_heatmap_image(f"{exam.case_code}-r{exam.region_version}", exam.image_hash, overlay)
                 heatmap_path_str = str(hm_path)
         if run_tta:
             tta = estimate_uncertainty_tta(model_service, prep, "Pneumothorax")
@@ -185,23 +228,4 @@ def ingest_radiograph_bytes(
         shift_reference_size=shift.reference_size,
         shift_threshold=shift.threshold,
     )
-    db.add(pred)
-    db.add(
-        AuditEvent(
-            event_type="examination_ingested",
-            examination_id=exam.id,
-            case_code=exam.case_code,
-            details={
-                "source_type": source_type,
-                "dataset_name": dataset_name,
-                "inference_status": inf.status,
-                "pneumothorax_score": inf.pneumothorax_score,
-                "heatmap_status": heatmap_status,
-                "shift_status": shift.status,
-                "model_comparison_review_reasons": evidence["review_reasons"],
-            },
-        )
-    )
-    db.commit()
-    db.refresh(exam)
-    return exam, True
+    return pred

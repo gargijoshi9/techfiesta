@@ -24,6 +24,9 @@ class Examination(Base):
     quality_warnings = Column(JSON, default=list, nullable=False)
 
     source_type = Column(String(32), default="upload", nullable=False)  # upload | sample
+    body_part = Column(String(24), nullable=False, default="unknown", server_default="unknown")
+    region_source = Column(String(32), nullable=False, default="unassigned", server_default="unassigned")
+    region_version = Column(Integer, nullable=False, default=0, server_default="0")
     dataset_name = Column(String(128), nullable=True)
     ground_truth_label = Column(String(64), nullable=True)
 
