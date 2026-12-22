@@ -14,9 +14,10 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { ClinicalPriorityPanel, type PriorityActions } from '../components/ClinicalPriorityPanel';
 import type { Examination } from '../types/vigil';
 
-interface StudioPageProps {
+interface StudioPageProps extends PriorityActions {
   cases: Examination[];
   selectedId: number | null;
   busyAction: string | null;
@@ -34,6 +35,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   onBackToWorklist,
   onReview,
   onDelete,
+  onSetPriority,
+  onAcknowledge,
 }) => {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -520,6 +523,8 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             Scores are uncalibrated. Radiologist review is required.
           </p>
 
+          <ClinicalPriorityPanel key={exam.id} exam={exam} disabled={!!busyAction}
+            onSetPriority={onSetPriority} onAcknowledge={onAcknowledge} />
           {/* Actions */}
           <div className="flex gap-2.5">
             {exam.review_status === 'pending' ? (

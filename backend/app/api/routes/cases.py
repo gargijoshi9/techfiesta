@@ -11,6 +11,7 @@ from ...models import AuditEvent, Examination, ModelPrediction
 from ...schemas import ExaminationOut, OverrideRequest, ReviewRequest, ReviewResultOut
 from ...services.ingestion import ingest_radiograph_bytes, serialize_examination
 from ...services.scheduler import perform_review
+from ...services.clinical_triage import legacy_priority
 from ...utils.image_validation import ImageValidationError
 from ...utils.storage import remove_file_if_exists
 
@@ -191,17 +192,16 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="Examination not found.")
 
     if body.manual_priority is not None:
-        exam.manual_priority = body.manual_priority
-        db.add(
-            AuditEvent(
-                event_type="manual_priority_updated",
-                examination_id=exam.id,
-                case_code=exam.case_code,
-                details={"manual_priority": exam.manual_priority, "reason": body.reason or "Clinician priority toggle"},
-            )
-        )
-        db.commit()
-        db.refresh(exam)
+        if body.review_now:
+            raise HTTPException(status_code=422, detail="Set priority and review separately.")
+        try:
+            exam = legacy_priority(db, case_id, body.manual_priority,
+                                   body.reason or "Legacy clinician priority toggle")
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from exc
+        return serialize_examination(exam)
 
     if body.review_now:
         try:

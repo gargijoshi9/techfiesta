@@ -7,6 +7,7 @@ import type {
   QueueComparison,
   QueueResponse,
   QueueSimulation,
+  PriorityLevel,
   ReviewHistoryItem,
 } from '../types/vigil';
 
@@ -64,6 +65,17 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     }),
+  setPriority: (id: number, level: PriorityLevel, reason: string, expected_version: number) =>
+    request<Examination>(`/api/cases/${id}/priority`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ level, reason, expected_version }),
+    }),
+  acknowledgePriority: (id: number, expected_version: number) =>
+    request<Examination>(`/api/cases/${id}/priority/acknowledge`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ expected_version }),
+    }),
+  priorityHistory: (id: number) => request<AuditEvent[]>(`/api/cases/${id}/priority/history`),
   deleteCase: (id: number) => request<{ deleted: string }>(`/api/cases/${id}`, { method: 'DELETE' }),
   clearAllCases: () => request<{ deleted_count: number }>('/api/cases', { method: 'DELETE' }),
   getQueueComparison: (cap: number) => request<QueueComparison>(`/api/queue/compare?cap=${cap}`),

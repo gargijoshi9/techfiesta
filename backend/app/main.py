@@ -2,9 +2,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api.routes import analysis, cases, dashboard, health, queue
+from .api.routes import analysis, cases, dashboard, health, queue, triage
 from .core.config import settings
-from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column
+from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column, ensure_clinical_priority_columns
 from .models import ModelMetadata
 from .ml.inference import model_service
 
@@ -13,6 +13,7 @@ from .ml.inference import model_service
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
     ensure_model_evidence_column()
+    ensure_clinical_priority_columns()
     model_service.load()
     db = SessionLocal()
     try:
@@ -50,4 +51,5 @@ app.include_router(health.router)
 app.include_router(analysis.router)
 app.include_router(cases.router)
 app.include_router(queue.router)
+app.include_router(triage.router)
 app.include_router(dashboard.router)

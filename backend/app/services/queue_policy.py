@@ -11,6 +11,7 @@ class QueueCase:
     service: float = 180
     positive: bool | None = None  # evaluation only; never used by choose
     manual_review: bool = False
+    urgent: bool = False
 
 
 def protection(case: QueueCase, now: float, cap: int, max_wait: float) -> str | None:
@@ -28,6 +29,9 @@ def choose(pending: list[QueueCase], now: float, policy: str, cap: int, max_wait
     for i, case in enumerate(pending):
         if case.emergency:
             return i, "emergency"
+    for i, case in enumerate(pending):
+        if case.urgent:
+            return i, "urgent"
     if policy == "fifo" or (policy == "vigil" and cap == 0):
         return 0, "fifo"
     if policy not in ("flags", "vigil"):
@@ -46,5 +50,5 @@ def choose(pending: list[QueueCase], now: float, policy: str, cap: int, max_wait
 
 
 def displaced_indices(pending: list[QueueCase], index: int, reason: str) -> list[int]:
-    # Only routine AI promotions count; clinician emergency decisions are excluded.
+    # Only routine AI promotions count; clinician priority decisions are excluded.
     return [i for i in range(index) if not pending[i].emergency] if reason == "flagged" else []

@@ -184,3 +184,79 @@ def test_simulation_endpoint(client):
     assert all(p["completed"] == 24 for p in result["policies"])
     assert result["policies"][2]["protection_violations"] == 0
     assert client.get("/api/queue/simulate?count=0").status_code == 422
+
+
+def test_clinician_priority_workflow(client):
+    seed_queue(wait=601)
+    q = client.get("/api/queue").json()
+    cases = {x["examination"]["case_code"]: x["examination"] for x in q["entries"]}
+    urgent = cases["TEST-1"]
+    emergency = cases["TEST-3"]
+    for ex, level in ((urgent, "urgent"), (emergency, "emergency")):
+        res = client.post(f"/api/cases/{ex['id']}/priority",
+                          json={"level": level, "reason": "Research fixture operator decision",
+                                "expected_version": ex["priority_version"]})
+        assert res.status_code == 200, res.text
+        assert res.json()["priority_level"] == level
+        assert res.json()["priority_version"] == 1
+    q = client.get("/api/queue").json()
+    assert q["next_suggested"]["examination"]["id"] == emergency["id"]
+    stats = client.get("/api/dashboard/stats").json()
+    assert stats["emergency_pending"] == 1
+    assert stats["emergency_unacknowledged"] == 1
+    assert stats["urgent_pending"] == 1
+    ack = client.post(f"/api/cases/{emergency['id']}/priority/acknowledge", json={"expected_version": 1})
+    assert ack.status_code == 200, ack.text
+    assert ack.json()["priority_level"] == "emergency"
+    assert ack.json()["emergency_acknowledged_at"] is not None
+    assert client.get("/api/dashboard/stats").json()["emergency_unacknowledged"] == 0
+    assert client.get("/api/queue").json()["next_suggested"]["examination"]["id"] == emergency["id"]
+    stale = client.post(f"/api/cases/{emergency['id']}/priority",
+                        json={"level":"routine","reason":"stale","expected_version":1})
+    assert stale.status_code == 409
+    hist = client.get(f"/api/cases/{emergency['id']}/priority/history").json()
+    assert {e["event_type"] for e in hist} == {"clinical_priority_changed","emergency_acknowledged"}
+    rev = client.post(f"/api/cases/{emergency['id']}/review", json={"action_type":"suggested_review"})
+    assert rev.status_code == 200, rev.text
+    assert rev.json()["displaced_case_codes"] == []
+    q = client.get("/api/queue").json()
+    assert q["next_suggested"]["examination"]["id"] == urgent["id"]
+    assert all(e["examination"]["bypass_count"] == 0 for e in q["entries"])
+    assert client.post(f"/api/cases/{emergency['id']}/priority",
+                       json={"level":"routine","reason":"after review","expected_version":2}).status_code == 409
+
+
+def test_priority_validation_and_deescalation(client):
+    seed_queue()
+    case = client.get("/api/queue").json()["next_suggested"]["examination"]
+    base = f"/api/cases/{case['id']}/priority"
+    assert client.post(base,json={"level":"critical","reason":"demo","expected_version":0}).status_code == 422
+    assert client.post(base,json={"level":"emergency","reason":" ","expected_version":0}).status_code == 422
+    assert client.post(base+"/acknowledge",json={"expected_version":0}).status_code == 409
+    e = client.post(base,json={"level":"emergency","reason":"demo","expected_version":0})
+    assert e.status_code == 200
+    assert client.post(base+"/acknowledge",json={"expected_version":1}).status_code == 200
+    down=client.post(base,json={"level":"routine","reason":"operator reassessed","expected_version":2})
+    assert down.status_code == 200
+    assert down.json()["manual_priority"] is False
+    assert down.json()["emergency_acknowledged_at"] is None
+    assert client.get("/api/dashboard/stats").json()["emergency_pending"] == 0
+    assert client.post(base,json={"level":"emergency","reason":"new decision","expected_version":3}).json()["emergency_acknowledged_at"] is None
+
+
+def test_clinical_priority_migration_preserves_legacy(tmp_path, monkeypatch):
+    from sqlalchemy import text, inspect
+    engine=create_engine(f"sqlite:///{(tmp_path/'legacy.db').as_posix()}")
+    monkeypatch.setattr(db_module,"engine",engine)
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("CREATE TABLE examinations (id INTEGER PRIMARY KEY, manual_priority BOOLEAN, review_status TEXT)"))
+            conn.execute(text("INSERT INTO examinations VALUES (1, TRUE, 'pending'), (2, FALSE, 'reviewed')"))
+        db_module.ensure_clinical_priority_columns()
+        db_module.ensure_clinical_priority_columns()
+        with engine.connect() as conn:
+            rows=conn.execute(text("SELECT id, priority_level, priority_reason, priority_version, emergency_acknowledged_at FROM examinations ORDER BY id")).all()
+        assert rows[0][1] == "emergency" and rows[0][3] == 0 and rows[0][4] is None
+        assert rows[1][1] == "unassigned" and rows[1][2] is None
+    finally:
+        engine.dispose()

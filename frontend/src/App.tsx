@@ -11,6 +11,7 @@ import type {
   Examination,
   ModelMetrics,
   ModelStatus,
+  PriorityLevel,
   QueueComparison,
   QueueResponse,
   ReviewHistoryItem,
@@ -164,14 +165,31 @@ export function App() {
     }
   };
 
-  const handleTogglePriority = async (id: number, current: boolean) => {
+  const handlePriority = async (exam: Examination, level: PriorityLevel, reason: string) => {
     setBusyAction('priority');
     setError(null);
     try {
-      await api.overrideCase(id, { manual_priority: !current });
+      await api.setPriority(exam.id, level, reason, exam.priority_version);
       await loadAll();
     } catch (err) {
+      await loadAll();
       setError(err instanceof Error ? err.message : 'Priority update failed.');
+      throw err;
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleAcknowledge = async (exam: Examination) => {
+    setBusyAction('priority');
+    setError(null);
+    try {
+      await api.acknowledgePriority(exam.id, exam.priority_version);
+      await loadAll();
+    } catch (err) {
+      await loadAll();
+      setError(err instanceof Error ? err.message : 'Acknowledgement failed.');
+      throw err;
     } finally {
       setBusyAction(null);
     }
@@ -248,7 +266,8 @@ export function App() {
             onImportSamples={handleImportSamples}
             onReviewSuggested={handleReviewSuggested}
             onOverrideReview={handleOverrideReview}
-            onTogglePriority={handleTogglePriority}
+            onSetPriority={handlePriority}
+            onAcknowledge={handleAcknowledge}
             onRefresh={loadAll}
             onClearAll={handleClearAll}
           />
@@ -269,6 +288,8 @@ export function App() {
               }
             }}
             onDelete={handleDeleteCase}
+            onSetPriority={handlePriority}
+            onAcknowledge={handleAcknowledge}
           />
         )}
         {tab === 'simulator' && (

@@ -1,6 +1,7 @@
 from datetime import datetime
 from typing import Any, Optional
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
+from ..services.clinical_priority import PriorityLevel
 
 
 class ModelPredictionOut(BaseModel):
@@ -49,6 +50,12 @@ class ExaminationOut(BaseModel):
     reviewed_at: Optional[datetime] = None
     bypass_count: int
     manual_priority: bool
+    priority_level: PriorityLevel = "unassigned"
+    priority_reason: Optional[str] = None
+    priority_updated_at: Optional[datetime] = None
+    emergency_acknowledged_at: Optional[datetime] = None
+    priority_version: int = 0
+    review_advisories: list[str] = Field(default_factory=list)
     needs_manual_review: bool
     wait_seconds: float = 0.0
     is_protected: bool = False
@@ -85,6 +92,16 @@ class OverrideRequest(BaseModel):
     reason: Optional[str] = None
 
 
+class PriorityRequest(BaseModel):
+    level: PriorityLevel
+    reason: str = Field(min_length=1, max_length=500)
+    expected_version: int = Field(ge=0)
+
+
+class AcknowledgeRequest(BaseModel):
+    expected_version: int = Field(ge=0)
+
+
 class ReviewResultOut(BaseModel):
     reviewed_case_code: str
     action_type: str
@@ -102,6 +119,10 @@ class DashboardStatsOut(BaseModel):
     flagged_pending: int
     protected_pending: int
     manual_review_pending: int
+    emergency_pending: int = 0
+    emergency_unacknowledged: int = 0
+    urgent_pending: int = 0
+    priority_unassigned: int = 0
     avg_wait_seconds: float
     avg_inference_latency_ms: Optional[float] = None
     model_available: bool

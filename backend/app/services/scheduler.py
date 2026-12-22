@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy import text
 from .queue_policy import QueueCase, choose, displaced_indices, protection
+from .clinical_priority import effective_level
 from sqlalchemy.orm import Session, joinedload
 
 from ..core.config import settings
@@ -36,9 +37,10 @@ def is_flagged(exam: Examination, threshold: float) -> bool:
 
 
 def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None) -> QueueCase:
+    level = effective_level(exam.priority_level, exam.manual_priority)
     return QueueCase(
         code=exam.case_code, arrival=_ensure_utc(exam.upload_timestamp).timestamp(),
-        flagged=is_flagged(exam, threshold), emergency=bool(exam.manual_priority),
+        flagged=is_flagged(exam, threshold), emergency=level == "emergency", urgent=level == "urgent",
         bypasses=exam.bypass_count if bypasses is None else bypasses,
         manual_review=bool(exam.needs_manual_review or exam.prediction is None
                            or exam.prediction.status != "available"),
@@ -56,6 +58,7 @@ def protection_reason(exam: Examination, now: Optional[datetime] = None) -> Opti
 def decision_reason(reason: str, item: QueueCase) -> str:
     return {
         "emergency": "Clinician emergency priority",
+        "urgent": "Clinician urgent priority",
         "flagged": "Eligible model flag — routine AI promotion",
         "bypass": f"Bypass protection reached ({item.bypasses})",
         "waiting_time": "Waiting-time protection reached",
@@ -179,6 +182,8 @@ def perform_review(
                 "displaced_case_codes": displaced_codes,
                 "prior_bypass_count": prior_bypasses,
                 "wait_seconds": wait_sec,
+                "priority_level_at_review": effective_level(target.priority_level, target.manual_priority),
+                "emergency_acknowledged": target.emergency_acknowledged_at is not None,
             },
         )
     )
@@ -200,7 +205,7 @@ def _simulate_policy(
     - cap=N -> VIGIL bounded displacement
     Returns (ordered_case_codes, bypasses_by_code, rank_by_code).
     """
-    pool = [QueueCase(c["case_code"], 0, c["flagged"], c["manual_priority"]) for c in cases]
+    pool = [QueueCase(c["case_code"], 0, c["flagged"], c["manual_priority"], urgent=c.get("urgent", False)) for c in cases]
     order: list[str] = []
     bypasses: dict[str, int] = {}
     ranks: dict[str, int] = {}
@@ -234,7 +239,8 @@ def compare_policies_on_db(db: Session, cap: Optional[int] = None) -> dict:
             "arrival_rank": idx + 1,
             "score": ex.prediction.pneumothorax_score if ex.prediction and ex.prediction.status == "available" else None,
             "flagged": is_flagged(ex, threshold),
-            "manual_priority": ex.manual_priority,
+            "manual_priority": effective_level(ex.priority_level, ex.manual_priority) == "emergency",
+            "urgent": effective_level(ex.priority_level, ex.manual_priority) == "urgent",
             "has_gt": ex.ground_truth_label is not None,
         }
         for idx, ex in enumerate(exams)

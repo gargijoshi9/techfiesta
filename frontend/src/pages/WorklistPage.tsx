@@ -16,10 +16,11 @@ import {
   Trash2,
 } from 'lucide-react';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { ClinicalPriorityPanel, PriorityBadge, type PriorityActions } from '../components/ClinicalPriorityPanel';
 import type { DashboardStats, Examination, QueueResponse, ReviewHistoryItem } from '../types/vigil';
 import { fmtWait } from '../utils/format';
 
-interface WorklistPageProps {
+interface WorklistPageProps extends PriorityActions {
   stats: DashboardStats | null;
   queue: QueueResponse | null;
   cases: Examination[];
@@ -41,7 +42,6 @@ interface WorklistPageProps {
   onImportSamples: () => void;
   onReviewSuggested: (id: number) => void;
   onOverrideReview: (id: number) => void;
-  onTogglePriority: (id: number, current: boolean) => void;
   onRefresh: () => void;
   onClearAll: () => void;
 }
@@ -70,7 +70,8 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
   onImportSamples,
   onReviewSuggested,
   onOverrideReview,
-  onTogglePriority,
+  onSetPriority,
+  onAcknowledge,
   onRefresh,
   onClearAll,
 }) => {
@@ -257,6 +258,20 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
       )}
 
       {/* Six KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Clinician priority counts">
+        {[
+          ['Emergency pending', stats?.emergency_pending ?? 0, 'text-[#963d16]'],
+          ['Unacknowledged emergencies', stats?.emergency_unacknowledged ?? 0, 'text-[#963d16]'],
+          ['Urgent pending', stats?.urgent_pending ?? 0, 'text-[#8c450c]'],
+          ['Priority unassigned', stats?.priority_unassigned ?? 0, 'text-[#526572]'],
+        ].map(([name,count,color]) => <div key={name} className="rounded-xl border border-[#E1E7EB] bg-white p-4">
+          <div className="text-[13px] font-medium text-[#526572]">{name}</div>
+          <div className={`mt-1.5 text-[28px] font-semibold tabular-nums ${color}`}>{count}</div>
+        </div>)}
+      </div>
+      {(stats?.emergency_unacknowledged ?? 0) > 0 && <div role="status" className="rounded-xl border border-[#edb0a5] bg-[#fff2ef] p-3 text-sm text-[#963d16]">
+        {stats?.emergency_unacknowledged} clinician-marked emergency case(s) await acknowledgement. Select the case to acknowledge; acknowledgement does not complete the review.
+      </div>}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="rounded-xl border border-[#E1E7EB] bg-white p-4">
           <div className="text-[13px] font-medium text-[#526572]">Pending</div>
@@ -359,6 +374,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                       <span className="text-[18px] font-semibold text-[#172B34] tabular-nums">
                         {nextEntry.examination.case_code}
                       </span>
+                      <PriorityBadge exam={nextEntry.examination} />
                       {nextEntry.examination.is_protected && (
                         <span className="rounded-md bg-[#dbe5ff] px-2 py-0.5 text-[12px] font-medium text-[#274894]">
                           {nextEntry.examination.protection_reason === "waiting_time" ? "Wait protected" : `Protected (${nextEntry.examination.bypass_count}/${cap})`}
@@ -457,11 +473,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                                 Next
                               </span>
                             )}
-                            {ex.manual_priority && (
-                              <span className="rounded bg-[#fee4e2] px-1.5 py-0.5 text-[11px] font-medium text-[#b42318]">
-                                Emergency
-                              </span>
-                            )}
+                            {<PriorityBadge exam={ex} />}
                           </div>
                         </td>
                         <td className="px-3.5 py-3">
@@ -688,6 +700,8 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                   </div>
                 </details>
 
+                <ClinicalPriorityPanel key={selected.id} exam={selected} disabled={!!busyAction || loading}
+                  onSetPriority={onSetPriority} onAcknowledge={onAcknowledge} />
                 {selected.review_status === 'pending' ? (
                   <div className="space-y-2.5 pt-1">
                     <button
@@ -697,14 +711,6 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                       className="h-10 w-full rounded-lg bg-[#73DFCA] px-4 text-[14px] font-medium text-[#102F39] hover:bg-[#5ed4bd] disabled:opacity-50"
                     >
                       Review now
-                    </button>
-                    <button
-                      type="button"
-                      disabled={!!busyAction}
-                      onClick={() => onTogglePriority(selected.id, selected.manual_priority)}
-                      className="h-10 w-full rounded-lg border border-[#2e5968] bg-[#1b3e4a] px-4 text-[14px] font-medium text-white hover:border-[#73DFCA]"
-                    >
-                      {selected.manual_priority ? 'Remove emergency' : 'Mark as emergency'}
                     </button>
                   </div>
                 ) : (

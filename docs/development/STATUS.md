@@ -1,5 +1,11 @@
 # Current Handoff
 
+## Phase 3 — Clinician priority and emergency acknowledgement (ZIP, not pushed)
+- Added operator-assigned unassigned/routine/urgent/emergency severity workflow, reasons and audit history, version checks, acknowledgement, pending counters and queue precedence. Model evidence/reliability remains advisory and no urgency is inferred from scores. Additive schema migration preserves rows and legacy emergency flags; no external notification or authenticated clinician role.
+- Modified models/database/startup/schemas, priority-aware scheduler/policy, serialization, cases/dashboard routes, API tests, App/API/types and Worklist/Studio/Simulator; added priority state/service/routes/panel/tests. See docs/guides/PRIORITY_PHASE3.md.
+- Verification: 12 new pure tests and 17 previous pure tests passed, syntax, frontend production build and archived queue checks passed. Full API/DB migration tests not executable here (missing ML and SQLAlchemy dependencies); run 38-test suite locally and verify priority assignment/acknowledgement, restart and review order. Phase 2 user reports app working and commit is on remote main.
+- Next: verify Phase 3 and implement body-part routing/modellers; independent ML evaluation and production validation remain pending.
+
 ## Phase 2 — Queue processing (ZIP, not pushed)
 - Shared deterministic queue policy, waiting-time protection, stale suggestion rejection, SQLite review serialization, live worklist refresh, timed paired synthetic traces and wait/bypass metrics. No database schema change or ML change. Existing clinician emergency flag preserved.
 - Changed backend config, queue/cases/dashboard routes, schemas, ingestion/scheduler, test isolation; added queue policy/simulation and tests. Frontend App/API/types, worklist and simulator updated; added TimedSimulation. See docs/guides/QUEUE_PHASE2.md for installation and verification.

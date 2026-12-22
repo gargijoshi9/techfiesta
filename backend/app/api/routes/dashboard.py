@@ -7,6 +7,7 @@ from ...db.database import get_db
 from ...models import AuditEvent, Examination, ModelPrediction, ReviewHistory
 from ...schemas import AuditEventOut, DashboardStatsOut
 from ...ml.inference import model_service
+from ...services.clinical_priority import effective_level
 from ...services.scheduler import compute_wait_seconds, is_flagged, protection_reason
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
@@ -48,6 +49,11 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
         flagged_pending=flagged_pending,
         protected_pending=protected_pending,
         manual_review_pending=manual_pending,
+        emergency_pending=sum(effective_level(ex.priority_level, ex.manual_priority) == "emergency" for ex in pending),
+        emergency_unacknowledged=sum(effective_level(ex.priority_level, ex.manual_priority) == "emergency"
+                                     and ex.emergency_acknowledged_at is None for ex in pending),
+        urgent_pending=sum(effective_level(ex.priority_level, ex.manual_priority) == "urgent" for ex in pending),
+        priority_unassigned=sum(effective_level(ex.priority_level, ex.manual_priority) == "unassigned" for ex in pending),
         avg_wait_seconds=avg_wait,
         avg_inference_latency_ms=avg_lat,
         model_available=model_service.loaded,

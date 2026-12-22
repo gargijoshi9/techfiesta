@@ -33,6 +33,11 @@ class Examination(Base):
 
     bypass_count = Column(Integer, default=0, nullable=False)
     manual_priority = Column(Boolean, default=False, nullable=False)
+    priority_level = Column(String(16), nullable=False, default="unassigned", server_default="unassigned")
+    priority_reason = Column(Text, nullable=True)
+    priority_updated_at = Column(DateTime(timezone=True), nullable=True)
+    emergency_acknowledged_at = Column(DateTime(timezone=True), nullable=True)
+    priority_version = Column(Integer, nullable=False, default=0, server_default="0")
     needs_manual_review = Column(Boolean, default=False, nullable=False)
 
     prediction = relationship("ModelPrediction", back_populates="examination", uselist=False, cascade="all, delete-orphan")

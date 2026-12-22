@@ -13,6 +13,7 @@ from ..ml.gradcam import generate_gradcam_overlay
 from ..ml.inference import model_service
 from ..ml.preprocessing import preprocess_radiograph
 from .scheduler import compute_wait_seconds, is_flagged, protection_reason
+from .clinical_priority import effective_level, review_advisories
 from ..ml.uncertainty import estimate_uncertainty_tta
 
 
@@ -63,7 +64,13 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
         review_status=exam.review_status,
         reviewed_at=exam.reviewed_at,
         bypass_count=exam.bypass_count,
-        manual_priority=exam.manual_priority,
+        manual_priority=effective_level(exam.priority_level, exam.manual_priority) == "emergency",
+        priority_level=effective_level(exam.priority_level, exam.manual_priority),
+        priority_reason=exam.priority_reason,
+        priority_updated_at=exam.priority_updated_at,
+        emergency_acknowledged_at=exam.emergency_acknowledged_at,
+        priority_version=exam.priority_version,
+        review_advisories=review_advisories(exam.prediction, exam.quality_warnings, exam.needs_manual_review),
         needs_manual_review=bool(exam.needs_manual_review or exam.prediction is None
                                  or exam.prediction.status != "available"),
         wait_seconds=compute_wait_seconds(exam, now),

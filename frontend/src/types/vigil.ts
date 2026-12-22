@@ -29,6 +29,8 @@ export interface ModelPrediction {
   shift_threshold: number | null;
 }
 
+export type PriorityLevel = "unassigned" | "routine" | "urgent" | "emergency";
+
 export interface Examination {
   id: number;
   case_code: string;
@@ -47,6 +49,12 @@ export interface Examination {
   reviewed_at: string | null;
   bypass_count: number;
   manual_priority: boolean;
+  priority_level: PriorityLevel;
+  priority_reason: string | null;
+  priority_updated_at: string | null;
+  emergency_acknowledged_at: string | null;
+  priority_version: number;
+  review_advisories: string[];
   needs_manual_review: boolean;
   wait_seconds: number;
   is_protected: boolean;
@@ -79,6 +87,10 @@ export interface DashboardStats {
   flagged_pending: number;
   protected_pending: number;
   manual_review_pending: number;
+  emergency_pending: number;
+  emergency_unacknowledged: number;
+  urgent_pending: number;
+  priority_unassigned: number;
   avg_wait_seconds: number;
   avg_inference_latency_ms: number | null;
   model_available: boolean;

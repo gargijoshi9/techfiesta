@@ -33,3 +33,26 @@ def ensure_model_evidence_column():
                 WHERE p.examination_id = examinations.id AND p.model_evidence IS NOT NULL
             )
         """))
+
+
+def ensure_clinical_priority_columns():
+    """Non-destructive additive migration; preserve legacy clinician flags."""
+    columns_to_add = {
+        "priority_level": "VARCHAR(16) NOT NULL DEFAULT 'unassigned'",
+        "priority_reason": "TEXT",
+        "priority_updated_at": "TIMESTAMP",
+        "emergency_acknowledged_at": "TIMESTAMP",
+        "priority_version": "INTEGER NOT NULL DEFAULT 0",
+    }
+    with engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.execute(text("BEGIN IMMEDIATE"))
+        columns = {c["name"] for c in inspect(connection).get_columns("examinations")}
+        for name, definition in columns_to_add.items():
+            if name not in columns:
+                connection.execute(text(f"ALTER TABLE examinations ADD COLUMN {name} {definition}"))
+        connection.execute(text("""
+            UPDATE examinations SET priority_level = 'emergency',
+                priority_reason = COALESCE(priority_reason, 'Migrated clinician emergency flag')
+            WHERE manual_priority = TRUE AND priority_level = 'unassigned'
+        """))
