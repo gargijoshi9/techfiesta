@@ -1,5 +1,11 @@
 # Current Handoff
 
+## Phase 2 — Queue processing (ZIP, not pushed)
+- Shared deterministic queue policy, waiting-time protection, stale suggestion rejection, SQLite review serialization, live worklist refresh, timed paired synthetic traces and wait/bypass metrics. No database schema change or ML change. Existing clinician emergency flag preserved.
+- Changed backend config, queue/cases/dashboard routes, schemas, ingestion/scheduler, test isolation; added queue policy/simulation and tests. Frontend App/API/types, worklist and simulator updated; added TimedSimulation. See docs/guides/QUEUE_PHASE2.md for installation and verification.
+- Verification: 11 queue tests, 6 Phase 1 tests, Python compilation, frontend build (existing bundle-size warning), archived queue checks passed. Full API/model tests unavailable here due to missing dependencies. Phase 1 user reported 9 tests and actual inference smoke test passed and provided frontend comparison screenshot.
+- Next exact step: install ZIP, run full suite locally, use Queue Policy timed simulation and verify live worklist; then implement clinician severity/emergency mechanism. No clinical wait guarantees.
+
 ## Latest update (manual review count)
 - The manual review KPI remains a pending count and now also includes pending examinations whose prediction is unavailable, even if an older record lacks the explicit `needs_manual_review` flag. Reviewed cases leave the pending count.
 - Renamed the KPI to “Manual review pending” to make its meaning clear. Added an API regression check that manually reviewing a flagged pending examination decreases the count by one.

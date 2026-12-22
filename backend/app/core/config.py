@@ -25,7 +25,8 @@ class Settings(BaseSettings):
     VIGIL_SECONDARY_RESNET: bool = True
     VIGIL_EFFICIENTNET_CHECKPOINT: Path | None = None
     VIGIL_MODEL_DISAGREEMENT: float = Field(default=0.25, gt=0, le=1)
-    VIGIL_BYPASS_CAP: int = 2
+    VIGIL_BYPASS_CAP: int = Field(default=2, ge=0, le=12)
+    VIGIL_WAIT_PROTECTION_SECONDS: int = Field(default=600, ge=1, le=86400)
     VIGIL_FLAG_THRESHOLD: float = Field(default=0.50, gt=0, lt=1)
     VIGIL_MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
     VIGIL_MAX_IMAGE_PIXELS: int = 25_000_000

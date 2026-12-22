@@ -99,9 +99,8 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
 
   const filteredCases = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const byId = new Map(cases.map((c) => [c.id, c]));
     const orderedCases = queue
-      ? [...queue.entries.map((entry) => byId.get(entry.examination.id)).filter((c): c is Examination => !!c),
+      ? [...queue.entries.map((entry) => entry.examination),
           ...cases.filter((c) => c.review_status === 'reviewed')]
       : cases;
     return orderedCases.filter((c) => {
@@ -124,6 +123,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
 
   const selected = useMemo(() => {
     return (
+      queue?.entries.find((e) => e.examination.id === selectedId)?.examination ||
       cases.find((c) => c.id === selectedId) ||
       queue?.next_suggested?.examination ||
       filteredCases[0] ||
@@ -142,6 +142,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
         <h1 className="text-[28px] font-[650] leading-tight tracking-[-0.02em] text-[#172B34]">
           Radiologist worklist
         </h1>
+        <p className="text-[13px] text-[#526572]">Routine protection: {cap} bypasses or {fmtWait(queue?.wait_protection_seconds ?? 600)} waiting. Refreshes every 15s; not a clinical deadline.</p>
 
         <div className="flex flex-wrap items-center gap-3">
           <input
@@ -277,7 +278,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
         <div className="rounded-xl border border-[#E1E7EB] bg-white p-4">
           <div className="flex items-center gap-1 text-[13px] font-medium text-[#526572]">
             <span>Protected</span>
-            <InfoTooltip text="Further routine AI promotions cannot overtake this case." />
+            <InfoTooltip text="Routine AI promotions cannot overtake a case after its bypass or wait threshold. Emergency overrides remain possible." />
           </div>
           <div className="mt-1.5 text-[28px] font-semibold leading-tight text-[#274894] tabular-nums">
             {stats?.protected_pending ?? 0}
@@ -360,7 +361,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                       </span>
                       {nextEntry.examination.is_protected && (
                         <span className="rounded-md bg-[#dbe5ff] px-2 py-0.5 text-[12px] font-medium text-[#274894]">
-                          Protected ({nextEntry.examination.bypass_count}/{cap})
+                          {nextEntry.examination.protection_reason === "waiting_time" ? "Wait protected" : `Protected (${nextEntry.examination.bypass_count}/${cap})`}
                         </span>
                       )}
                       {nextEntry.examination.is_flagged && (
@@ -372,7 +373,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                   </div>
                   <button
                     type="button"
-                    disabled={!!busyAction}
+                    disabled={!!busyAction || loading}
                     onClick={() => onReviewSuggested(nextEntry.examination.id)}
                     className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#73DFCA] px-4 text-[14px] font-medium text-[#102F39] hover:bg-[#5ed4bd] disabled:opacity-50"
                   >
@@ -499,7 +500,7 @@ export const WorklistPage: React.FC<WorklistPageProps> = ({
                             </span>
                           ) : ex.is_protected ? (
                             <span className="inline-flex items-center gap-1 rounded-md bg-[#dbe5ff] px-2.5 py-0.5 text-[12px] font-medium text-[#274894]">
-                              <Shield className="h-3.5 w-3.5" /> Protected
+                              <Shield className="h-3.5 w-3.5" /> {ex.protection_reason === "waiting_time" ? "Wait protected" : "Bypass protected"}
                             </span>
                           ) : ex.is_flagged ? (
                             <span className="rounded-md bg-[#ffe9dc] px-2.5 py-0.5 text-[12px] font-medium text-[#963d16]">

@@ -1,4 +1,4 @@
-from copy import copy
+from datetime import datetime, timezone
 from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -10,9 +10,10 @@ from ...services.ingestion import serialize_examination
 from ...services.scheduler import (
     compare_policies_on_db,
     get_ordered_pending,
-    is_flagged,
-    select_next_index,
+    preview_order,
 )
+
+from ...services.queue_simulation import simulate
 
 router = APIRouter(prefix="/api/queue", tags=["queue"])
 
@@ -25,31 +26,14 @@ def get_queue(db: Session = Depends(get_db)):
     entries: list[QueueEntryOut] = []
     next_entry: Optional[QueueEntryOut] = None
 
-    # Build the deterministic review sequence by replaying the scheduler's
-    # bypass updates on local counts. Never mutate persisted examinations here.
-    remaining = list(pending)
-    bypasses = {ex.id: ex.bypass_count for ex in remaining}
-    review_sequence: list[tuple[object, str]] = []
-    while remaining:
-        simulated = []
-        for ex in remaining:
-            simulated_ex = copy(ex)
-            simulated_ex.bypass_count = bypasses[ex.id]
-            simulated.append(simulated_ex)
-        chosen_idx, reason = select_next_index(simulated, cap, threshold)
-        chosen = remaining[chosen_idx]
-        review_sequence.append((chosen, reason))
-        if not chosen.manual_priority:
-            for earlier in remaining[:chosen_idx]:
-                if not earlier.manual_priority:
-                    bypasses[earlier.id] += 1
-        remaining.pop(chosen_idx)
+    now = datetime.now(timezone.utc)
+    review_sequence = preview_order(pending, now)
 
     for idx, (ex, reason) in enumerate(review_sequence):
         is_next = idx == 0
         entry = QueueEntryOut(
             position=idx + 1,
-            examination=serialize_examination(ex),
+            examination=serialize_examination(ex, now),
             decision_reason=reason,
             is_next_suggested=is_next,
         )
@@ -59,6 +43,7 @@ def get_queue(db: Session = Depends(get_db)):
 
     return QueueResponse(
         bypass_cap=cap,
+        wait_protection_seconds=settings.VIGIL_WAIT_PROTECTION_SECONDS,
         flag_threshold=threshold,
         total_pending=len(pending),
         next_suggested=next_entry,
@@ -78,3 +63,16 @@ def get_queue_comparison(
     db: Session = Depends(get_db),
 ):
     return compare_policies_on_db(db, cap=cap)
+
+
+@router.get("/simulate")
+def simulate_queue(
+    seed: int = Query(default=42, ge=0, le=1_000_000),
+    count: int = Query(default=60, ge=5, le=300),
+    arrival_mean: int = Query(default=90, ge=1, le=3600),
+    service_mean: int = Query(default=180, ge=1, le=3600),
+    cap: int = Query(default=2, ge=0, le=12),
+    max_wait: int = Query(default=600, ge=1, le=86400),
+    repeats: int = Query(default=5, ge=1, le=20),
+):
+    return simulate(seed, count, arrival_mean, service_mean, cap, max_wait, repeats)

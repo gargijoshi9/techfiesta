@@ -1,5 +1,7 @@
 from datetime import datetime, timezone
 from typing import Optional
+from sqlalchemy import text
+from .queue_policy import QueueCase, choose, displaced_indices, protection
 from sqlalchemy.orm import Session, joinedload
 
 from ..core.config import settings
@@ -33,50 +35,58 @@ def is_flagged(exam: Examination, threshold: float) -> bool:
     )
 
 
-def select_next_index(
-    pending: list[Examination],
-    cap: int,
-    threshold: float,
-) -> tuple[int, str]:
-    """
-    VIGIL bounded-displacement scheduler:
-    1. Clinician-assigned emergency priority (`manual_priority`) first, in arrival order.
-    2. Otherwise, routine bounded-displacement:
-       Find the first protected case (`bypass_count >= cap`).
-       Select the first eligible flagged scan strictly before that protected case,
-       or if none, select the earliest pending arrival (which may itself be protected
-       or flagged or model-unavailable).
-    """
-    if not pending:
-        return -1, "Queue is empty"
-
-    # 1. Clinician emergency priority overrides routine AI ordering
-    for idx, ex in enumerate(pending):
-        if ex.manual_priority:
-            return idx, "Clinician emergency priority"
-
-    # 2. Routine bounded-displacement
-    stop_idx = next((i for i, ex in enumerate(pending) if ex.bypass_count >= cap), -1)
-    flagged_idx = next(
-        (
-            i
-            for i, ex in enumerate(pending)
-            if is_flagged(ex, threshold) and (stop_idx < 0 or i < stop_idx)
-        ),
-        -1,
+def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None) -> QueueCase:
+    return QueueCase(
+        code=exam.case_code, arrival=_ensure_utc(exam.upload_timestamp).timestamp(),
+        flagged=is_flagged(exam, threshold), emergency=bool(exam.manual_priority),
+        bypasses=exam.bypass_count if bypasses is None else bypasses,
+        manual_review=bool(exam.needs_manual_review or exam.prediction is None
+                           or exam.prediction.status != "available"),
     )
 
-    if flagged_idx >= 0:
-        score = pending[flagged_idx].prediction.pneumothorax_score
-        return flagged_idx, f"Flagged by model (Pneumothorax {score:.3f} >= {threshold:.2f})"
 
-    chosen_idx = 0
-    chosen = pending[chosen_idx]
-    if chosen.bypass_count >= cap:
-        return chosen_idx, f"Bypass protection reached ({chosen.bypass_count}/{cap})"
-    if chosen.needs_manual_review or (chosen.prediction and chosen.prediction.status != "available"):
-        return chosen_idx, "Reliability concern — manual review requested"
-    return chosen_idx, "Earliest arrival in queue"
+def protection_reason(exam: Examination, now: Optional[datetime] = None) -> Optional[str]:
+    if exam.review_status != "pending":
+        return None
+    return protection(queue_case(exam, settings.VIGIL_FLAG_THRESHOLD),
+                      (now or datetime.now(timezone.utc)).timestamp(),
+                      settings.VIGIL_BYPASS_CAP, settings.VIGIL_WAIT_PROTECTION_SECONDS)
+
+
+def decision_reason(reason: str, item: QueueCase) -> str:
+    return {
+        "emergency": "Clinician emergency priority",
+        "flagged": "Eligible model flag — routine AI promotion",
+        "bypass": f"Bypass protection reached ({item.bypasses})",
+        "waiting_time": "Waiting-time protection reached",
+        "manual_review": "Reliability concern — manual review requested",
+        "fifo": "Earliest arrival in queue",
+    }[reason]
+
+
+def select_next_index(pending: list[Examination], cap: int, threshold: float,
+                      now: Optional[datetime] = None) -> tuple[int, str]:
+    if not pending:
+        return -1, "Queue is empty"
+    cases = [queue_case(ex, threshold) for ex in pending]
+    idx, reason = choose(cases, (now or datetime.now(timezone.utc)).timestamp(),
+                         "vigil", cap, settings.VIGIL_WAIT_PROTECTION_SECONDS)
+    return idx, decision_reason(reason, cases[idx])
+
+
+def preview_order(pending: list[Examination], now: datetime) -> list[tuple[Examination, str]]:
+    """Replay at a single clock instant; no future arrivals or persisted changes."""
+    exams = list(pending)
+    cases = [queue_case(ex, settings.VIGIL_FLAG_THRESHOLD) for ex in exams]
+    output = []
+    while cases:
+        idx, reason = choose(cases, now.timestamp(), "vigil", settings.VIGIL_BYPASS_CAP,
+                             settings.VIGIL_WAIT_PROTECTION_SECONDS)
+        output.append((exams.pop(idx), decision_reason(reason, cases[idx])))
+        for i in displaced_indices(cases, idx, reason):
+            cases[i].bypasses += 1
+        cases.pop(idx)
+    return output
 
 
 def get_ordered_pending(db: Session) -> list[Examination]:
@@ -100,13 +110,21 @@ def perform_review(
     increment bypass_count on earlier pending examinations overtaken by this selection.
     If `action_type == 'manual_override'`, do not increment bypass_count on others.
     """
+    # All review requests serialize on SQLite before reading pending state.
+    # Callers must not pass uncommitted edits; override route commits priority first.
+    if db.in_transaction():
+        db.rollback()
+    if db.get_bind().dialect.name == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
     pending = get_ordered_pending(db)
     target_idx = next((i for i, ex in enumerate(pending) if ex.id == target_id), -1)
     if target_idx < 0:
         existing = db.query(Examination).filter(Examination.id == target_id).first()
+        code = existing.case_code if existing else None
+        db.rollback()
         if existing is None:
             raise LookupError("Examination not found.")
-        raise ValueError(f"Examination {existing.case_code} is already reviewed.")
+        raise ValueError(f"Examination {code} is already reviewed.")
 
     cap = settings.VIGIL_BYPASS_CAP
     threshold = settings.VIGIL_FLAG_THRESHOLD
@@ -114,19 +132,26 @@ def perform_review(
     target = pending[target_idx]
     displaced_codes: list[str] = []
 
-    if action_type == "suggested_review":
-        suggested_idx, suggested_reason = select_next_index(pending, cap, threshold)
-        # Only count routine displacement if target is the suggested case and not emergency-priority
-        if target_idx == suggested_idx and not target.manual_priority:
-            for earlier in pending[:target_idx]:
-                if not earlier.manual_priority:
-                    earlier.bypass_count += 1
-                    displaced_codes.append(earlier.case_code)
-        reason = custom_reason or suggested_reason
-    else:
-        reason = custom_reason or "Clinician override"
-
     now = datetime.now(timezone.utc)
+    if action_type == "suggested_review":
+        cases = [queue_case(ex, threshold) for ex in pending]
+        suggested_idx, reason_code = choose(cases, now.timestamp(), "vigil", cap,
+                                           settings.VIGIL_WAIT_PROTECTION_SECONDS)
+        if target_idx != suggested_idx:
+            db.rollback()
+            raise ValueError("Queue suggestion changed. Refresh, or use an explicit clinician override.")
+        for i in displaced_indices(cases, target_idx, reason_code):
+            pending[i].bypass_count += 1
+            displaced_codes.append(pending[i].case_code)
+        reason = decision_reason(reason_code, cases[target_idx])
+        if custom_reason:
+            reason += f" — {custom_reason}"
+    elif action_type == "manual_override":
+        reason = custom_reason or "Clinician override"
+    else:
+        db.rollback()
+        raise ValueError("Invalid review action.")
+
     prior_bypasses = target.bypass_count
     wait_sec = compute_wait_seconds(target, now)
 
@@ -175,40 +200,19 @@ def _simulate_policy(
     - cap=N -> VIGIL bounded displacement
     Returns (ordered_case_codes, bypasses_by_code, rank_by_code).
     """
-    pool = [dict(c, b=0) for c in cases]
+    pool = [QueueCase(c["case_code"], 0, c["flagged"], c["manual_priority"]) for c in cases]
     order: list[str] = []
     bypasses: dict[str, int] = {}
     ranks: dict[str, int] = {}
-
+    policy = "flags" if cap is None else ("fifo" if cap == 0 else "vigil")
     while pool:
-        # Emergency priority first
-        em_idx = next((i for i, x in enumerate(pool) if x["manual_priority"]), -1)
-        if em_idx >= 0:
-            chosen_idx = em_idx
-        elif cap == 0:
-            chosen_idx = 0
-        else:
-            stop_idx = -1 if cap is None else next((i for i, x in enumerate(pool) if x["b"] >= cap), -1)
-            flg_idx = next(
-                (
-                    i
-                    for i, x in enumerate(pool)
-                    if x["flagged"] and (stop_idx < 0 or i < stop_idx)
-                ),
-                -1,
-            )
-            chosen_idx = flg_idx if flg_idx >= 0 else 0
-            if not pool[chosen_idx]["manual_priority"]:
-                for earlier in pool[:chosen_idx]:
-                    if not earlier["manual_priority"]:
-                        earlier["b"] += 1
-
-        chosen = pool.pop(chosen_idx)
-        code = chosen["case_code"]
-        rank = len(order) + 1
-        order.append(code)
-        bypasses[code] = chosen["b"]
-        ranks[code] = rank
+        idx, reason = choose(pool, 0, policy, cap or 0, float("inf"))
+        for i in displaced_indices(pool, idx, reason):
+            pool[i].bypasses += 1
+        chosen = pool.pop(idx)
+        order.append(chosen.code)
+        bypasses[chosen.code] = chosen.bypasses
+        ranks[chosen.code] = len(order)
 
     return order, bypasses, ranks
 

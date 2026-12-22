@@ -52,6 +52,7 @@ class ExaminationOut(BaseModel):
     needs_manual_review: bool
     wait_seconds: float = 0.0
     is_protected: bool = False
+    protection_reason: Optional[str] = None
     is_flagged: bool = False
     image_url: str = ""
     prediction: Optional[ModelPredictionOut] = None
@@ -66,6 +67,7 @@ class QueueEntryOut(BaseModel):
 
 class QueueResponse(BaseModel):
     bypass_cap: int
+    wait_protection_seconds: int
     flag_threshold: float
     total_pending: int
     next_suggested: Optional[QueueEntryOut] = None

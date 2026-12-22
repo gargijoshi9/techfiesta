@@ -6,6 +6,7 @@ import type {
   ModelStatus,
   QueueComparison,
   QueueResponse,
+  QueueSimulation,
   ReviewHistoryItem,
 } from '../types/vigil';
 
@@ -66,6 +67,8 @@ export const api = {
   deleteCase: (id: number) => request<{ deleted: string }>(`/api/cases/${id}`, { method: 'DELETE' }),
   clearAllCases: () => request<{ deleted_count: number }>('/api/cases', { method: 'DELETE' }),
   getQueueComparison: (cap: number) => request<QueueComparison>(`/api/queue/compare?cap=${cap}`),
+  simulateQueue: (params: Record<string, number>) => request<QueueSimulation>(
+    "/api/queue/simulate?" + new URLSearchParams(Object.entries(params).map(([k,v]) => [k,String(v)]))),
   getModelStatus: () => request<ModelStatus>('/api/model/status'),
   getModelMetrics: () => request<ModelMetrics>('/api/model/metrics'),
   getAudit: (limit = 40) => request<AuditEvent[]>(`/api/audit?limit=${limit}`),

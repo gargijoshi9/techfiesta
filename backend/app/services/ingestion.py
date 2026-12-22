@@ -1,4 +1,5 @@
 from pathlib import Path
+from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy.orm import Session
 
@@ -11,11 +12,13 @@ from ..ml.distribution_shift import check_distribution_shift
 from ..ml.gradcam import generate_gradcam_overlay
 from ..ml.inference import model_service
 from ..ml.preprocessing import preprocess_radiograph
-from .scheduler import compute_wait_seconds, is_flagged
+from .scheduler import compute_wait_seconds, is_flagged, protection_reason
 from ..ml.uncertainty import estimate_uncertainty_tta
 
 
-def serialize_examination(exam: Examination) -> ExaminationOut:
+def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> ExaminationOut:
+    now = now or datetime.now(timezone.utc)
+    protected = protection_reason(exam, now)
     pred_out = None
     if exam.prediction is not None:
         p = exam.prediction
@@ -61,9 +64,11 @@ def serialize_examination(exam: Examination) -> ExaminationOut:
         reviewed_at=exam.reviewed_at,
         bypass_count=exam.bypass_count,
         manual_priority=exam.manual_priority,
-        needs_manual_review=exam.needs_manual_review,
-        wait_seconds=compute_wait_seconds(exam),
-        is_protected=exam.bypass_count >= settings.VIGIL_BYPASS_CAP,
+        needs_manual_review=bool(exam.needs_manual_review or exam.prediction is None
+                                 or exam.prediction.status != "available"),
+        wait_seconds=compute_wait_seconds(exam, now),
+        is_protected=protected is not None,
+        protection_reason=protected,
         is_flagged=is_flagged(exam, settings.VIGIL_FLAG_THRESHOLD),
         image_url=f"/api/cases/{exam.id}/image",
         prediction=pred_out,

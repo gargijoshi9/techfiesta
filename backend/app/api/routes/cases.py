@@ -163,7 +163,9 @@ def get_case_heatmap(case_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{case_id}/review", response_model=ReviewResultOut)
 def review_case(case_id: int, body: ReviewRequest = ReviewRequest(), db: Session = Depends(get_db)):
-    action = body.action_type if body.action_type in ("suggested_review", "manual_override") else "suggested_review"
+    action = body.action_type
+    if action not in ("suggested_review", "manual_override"):
+        raise HTTPException(status_code=422, detail="Invalid review action.")
     try:
         target, rev = perform_review(db, case_id, action_type=action, custom_reason=body.notes)
     except LookupError as exc:

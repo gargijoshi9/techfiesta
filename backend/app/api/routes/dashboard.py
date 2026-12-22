@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, joinedload
 
@@ -6,7 +7,7 @@ from ...db.database import get_db
 from ...models import AuditEvent, Examination, ModelPrediction, ReviewHistory
 from ...schemas import AuditEventOut, DashboardStatsOut
 from ...ml.inference import model_service
-from ...services.scheduler import compute_wait_seconds, is_flagged
+from ...services.scheduler import compute_wait_seconds, is_flagged, protection_reason
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -18,15 +19,16 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
     reviewed = [ex for ex in exams if ex.review_status == "reviewed"]
 
     flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD))
-    protected_pending = sum(1 for ex in pending if ex.bypass_count >= settings.VIGIL_BYPASS_CAP)
+    now = datetime.now(timezone.utc)
+    protected_pending = sum(1 for ex in pending if protection_reason(ex, now))
     manual_pending = sum(
         1
         for ex in pending
         if ex.needs_manual_review
-        or (ex.prediction is not None and ex.prediction.status != "available")
+        or (ex.prediction is None or ex.prediction.status != "available")
     )
 
-    waits = [compute_wait_seconds(ex) for ex in pending]
+    waits = [compute_wait_seconds(ex, now) for ex in pending]
     avg_wait = round(sum(waits) / len(waits), 1) if waits else 0.0
 
     latencies = [

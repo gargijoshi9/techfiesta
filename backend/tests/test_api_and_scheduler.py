@@ -7,8 +7,14 @@ from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from app import main as main_module
 from app.main import app
-from app.db.database import SessionLocal
+from app.db import database as db_module
+from app.core.config import settings
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from datetime import datetime, timedelta, timezone
+from app.models import ModelPrediction
 from app.models import Examination
 
 
@@ -22,12 +28,31 @@ def _make_png_bytes(width: int = 256, height: int = 256, seed: int = 10) -> byte
     return buf.getvalue()
 
 
-@pytest.fixture(scope="module")
-def client():
-    with TestClient(app) as c:
-        c.delete("/api/cases")
-        yield c
-        c.delete("/api/cases")
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    """Never clear the user's database or use their runtime image directories."""
+    engine = create_engine(f"sqlite:///{(tmp_path / 'test.db').as_posix()}",
+                           connect_args={"check_same_thread": False})
+    factory = sessionmaker(bind=engine, autoflush=False)
+    monkeypatch.setattr(db_module, "engine", engine)
+    monkeypatch.setattr(db_module, "SessionLocal", factory)
+    monkeypatch.setattr(main_module, "engine", engine)
+    monkeypatch.setattr(main_module, "SessionLocal", factory)
+    monkeypatch.setattr(settings, "VIGIL_DATA_DIR", tmp_path)
+    monkeypatch.setattr(settings, "VIGIL_UPLOADS_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(settings, "VIGIL_HEATMAPS_DIR", tmp_path / "heatmaps")
+    monkeypatch.setattr(settings, "VIGIL_BYPASS_CAP", 2)
+    monkeypatch.setattr(settings, "VIGIL_WAIT_PROTECTION_SECONDS", 600)
+    monkeypatch.setattr(settings, "VIGIL_FLAG_THRESHOLD", .5)
+    # API behavior test, not an inference benchmark; explicitly unavailable ML.
+    monkeypatch.setattr(main_module.model_service, "load", lambda: None)
+    monkeypatch.setattr(main_module.model_service, "ensure_loaded", lambda: False)
+    monkeypatch.setattr(main_module.model_service, "loaded", False)
+    try:
+        with TestClient(app) as c:
+            yield c
+    finally:
+        engine.dispose()
 
 
 def test_health_and_model_status(client: TestClient):
@@ -69,7 +94,7 @@ def test_upload_batch_queue_and_bypass_cap(client: TestClient):
 
     # A case requiring human attention is counted while pending and removed
     # from that count once a clinician reviews it manually.
-    with SessionLocal() as db:
+    with db_module.SessionLocal() as db:
         exam = db.query(Examination).filter(Examination.id == first_id).one()
         exam.needs_manual_review = True
         db.commit()
@@ -100,3 +125,62 @@ def test_upload_batch_queue_and_bypass_cap(client: TestClient):
 
     aud = client.get("/api/audit").json()
     assert len(aud) >= 4
+
+def seed_queue(wait=1):
+    """Synthetic test records only; not predictions from medical images."""
+    with db_module.SessionLocal() as db:
+        now = datetime.now(timezone.utc)
+        for i, score in enumerate([.1, .9, .9, .9]):
+            ex = Examination(case_code=f"TEST-{i}", image_hash=f"test-{i}",
+                             image_path="unused", original_filename="fixture.png",
+                             image_format="PNG", width=256, height=256,
+                             upload_timestamp=now-timedelta(seconds=wait-i*.01),
+                             needs_manual_review=False)
+            db.add(ex)
+            db.flush()
+            db.add(ModelPrediction(examination_id=ex.id, model_name="fixture",
+                                   model_version="test", device="cpu", status="available",
+                                   pneumothorax_score=score, model_evidence={"test_fixture": True}))
+        db.commit()
+
+
+def test_live_cap_and_stale_request(client):
+    seed_queue()
+    snapshot = client.get("/api/queue").json()
+    assert [x["examination"]["case_code"] for x in snapshot["entries"]] == ["TEST-1","TEST-2","TEST-0","TEST-3"]
+    old = next(x["examination"] for x in snapshot["entries"] if x["examination"]["case_code"] == "TEST-0")
+    assert old["bypass_count"] == 0  # preview did not mutate counts
+    assert client.post(f"/api/cases/{old['id']}/review", json={"action_type":"suggested_review"}).status_code == 409
+    for code in ("TEST-1", "TEST-2"):
+        next_case = client.get("/api/queue").json()["next_suggested"]["examination"]
+        assert next_case["case_code"] == code
+        result = client.post(f"/api/cases/{next_case['id']}/review", json={"action_type":"suggested_review"})
+        assert result.status_code == 200
+        assert "TEST-0" in result.json()["displaced_case_codes"]
+    next_case = client.get("/api/queue").json()["next_suggested"]["examination"]
+    assert next_case["case_code"] == "TEST-0"
+    assert next_case["bypass_count"] == 2
+    assert next_case["protection_reason"] == "bypass"
+
+
+def test_live_age_and_emergency(client):
+    seed_queue(wait=601)
+    q = client.get("/api/queue").json()
+    assert q["next_suggested"]["examination"]["case_code"] == "TEST-0"
+    assert q["next_suggested"]["examination"]["protection_reason"] == "waiting_time"
+    last = q["entries"][-1]["examination"]
+    assert client.post(f"/api/cases/{last['id']}/override", json={"manual_priority":True}).status_code == 200
+    assert client.get("/api/queue").json()["next_suggested"]["examination"]["id"] == last["id"]
+    result = client.post(f"/api/cases/{last['id']}/review", json={"action_type":"suggested_review"})
+    assert result.status_code == 200
+    assert result.json()["displaced_case_codes"] == []
+
+
+def test_simulation_endpoint(client):
+    res = client.get("/api/queue/simulate?count=12&repeats=2&seed=4")
+    assert res.status_code == 200
+    result = res.json()
+    assert result["source"] == "synthetic"
+    assert all(p["completed"] == 24 for p in result["policies"])
+    assert result["policies"][2]["protection_violations"] == 0
+    assert client.get("/api/queue/simulate?count=0").status_code == 422

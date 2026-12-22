@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { TimedSimulation } from './TimedSimulation';
 import type { QueueComparison } from '../types/vigil';
 
 interface SimulatorPageProps {
@@ -73,6 +74,9 @@ export const SimulatorPage: React.FC<SimulatorPageProps> = ({
         </div>
       </div>
 
+      <TimedSimulation cap={cap} />
+      <h2 className="text-lg font-semibold text-[#172B34]">Recorded-case rank replay</h2>
+      <p className="text-sm text-[#526572]">All recorded cases treated as simultaneously available; no timing or accuracy claims. Clinician emergency priority applies to every policy.</p>
       {rows.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#c8d4da] bg-white p-12 text-center">
           <h2 className="text-[18px] font-semibold text-[#172B34]">No examinations to compare</h2>

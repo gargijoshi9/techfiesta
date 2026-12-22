@@ -50,6 +50,7 @@ export interface Examination {
   needs_manual_review: boolean;
   wait_seconds: number;
   is_protected: boolean;
+  protection_reason?: 'bypass' | 'waiting_time' | null;
   is_flagged: boolean;
   image_url: string;
   prediction: ModelPrediction | null;
@@ -64,6 +65,7 @@ export interface QueueEntry {
 
 export interface QueueResponse {
   bypass_cap: number;
+  wait_protection_seconds: number;
   flag_threshold: number;
   total_pending: number;
   next_suggested: QueueEntry | null;
@@ -171,4 +173,25 @@ export interface ReviewHistoryItem {
   prior_bypass_count: number;
   wait_seconds: number;
   reviewed_at: string;
+}
+
+export interface SimulationRow {
+  case_code: string; arrival_seconds: number; start_seconds: number;
+  wait_seconds: number; service_seconds: number; positive: boolean;
+  flagged: boolean; manual_review: boolean; emergency: boolean;
+  bypasses: number; reason: string;
+}
+export interface SimulationPolicy {
+  policy: 'fifo' | 'flags' | 'vigil'; completed: number;
+  mean_wait_seconds: number | null; p95_wait_seconds: number | null;
+  max_wait_seconds: number; positive_count: number; positive_mean_wait_seconds: number | null;
+  missed_positive_count: number; missed_positive_mean_wait_seconds: number | null;
+  missed_positive_max_wait_seconds: number | null; manual_review_count: number;
+  manual_review_mean_wait_seconds: number | null; max_bypasses: number;
+  protection_violations: number; first_run: SimulationRow[];
+}
+export interface QueueSimulation {
+  source: 'synthetic'; seed: number; cases_per_run: number; repeats: number;
+  arrival_mean_seconds: number; service_mean_seconds: number;
+  bypass_cap: number; wait_protection_seconds: number; policies: SimulationPolicy[];
 }

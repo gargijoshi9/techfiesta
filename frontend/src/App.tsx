@@ -76,6 +76,12 @@ export function App() {
     loadAll();
   }, [loadAll]);
 
+  useEffect(() => {
+    if (tab !== 'worklist' || busyAction || loading) return;
+    const timer = window.setTimeout(() => { void loadAll(); }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [tab, busyAction, loading, loadAll]);
+
   const switchTab = (nextTab: Tab) => {
     if (tab === 'worklist' && nextTab !== 'worklist') {
       worklistScrollRef.current = window.scrollY;
@@ -138,6 +144,7 @@ export function App() {
       await api.reviewCase(id, 'suggested_review');
       await loadAll();
     } catch (err) {
+      await loadAll();
       setError(err instanceof Error ? err.message : 'Review failed.');
     } finally {
       setBusyAction(null);
@@ -200,14 +207,8 @@ export function App() {
     }
   };
 
-  const handleChangeCap = async (newCap: number) => {
+  const handleChangeCap = (newCap: number) => {
     setSimCap(newCap);
-    try {
-      const cmp = await api.getQueueComparison(newCap);
-      setComparison(cmp);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to update comparison.');
-    }
   };
 
   return (
@@ -252,6 +253,7 @@ export function App() {
             onClearAll={handleClearAll}
           />
         )}
+        {tab !== 'worklist' && error && <p role="alert" className="mb-4 rounded-lg border border-[#f0bfab] bg-white p-3 text-[#963d16]">{error}</p>}
         {tab === 'studio' && (
           <StudioPage
             cases={cases}
@@ -259,7 +261,13 @@ export function App() {
             busyAction={busyAction}
             onSelect={(id) => setSelectedId(id)}
             onBackToWorklist={() => switchTab('worklist')}
-            onReview={handleReviewSuggested}
+            onReview={(id) => {
+              if (queue?.next_suggested?.examination.id === id) {
+                void handleReviewSuggested(id);
+              } else if (window.confirm('Review outside the suggested order as a clinician override?')) {
+                void handleOverrideReview(id);
+              }
+            }}
             onDelete={handleDeleteCase}
           />
         )}
