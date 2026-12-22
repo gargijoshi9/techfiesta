@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+import math
 from typing import Optional
 import numpy as np
 import torch
@@ -49,12 +50,12 @@ def estimate_uncertainty_tta(
             out = service.model(batch)
         for row in out:
             val = float(row[idx].detach().cpu().item())
-            if not (val != val):
+            if math.isfinite(val) and 0 <= val <= 1:
                 scores.append(val)
     except Exception:
         return UncertaintyResult(None, None, 0, "Unavailable")
 
-    if not scores:
+    if len(scores) != len(variants):
         return UncertaintyResult(None, None, 0, "Unavailable")
 
     mean_s = float(np.mean(scores))

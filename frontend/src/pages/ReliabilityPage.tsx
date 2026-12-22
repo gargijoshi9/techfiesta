@@ -121,6 +121,16 @@ export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metric
             </div>
           </div>
 
+          <div className="mt-4 space-y-2 border-t border-[#E1E7EB] pt-3 text-[13px]">
+            <h3 className="font-semibold text-[#172B34]">Additional classifiers</h3>
+            {status?.secondary_models?.length ? status.secondary_models.map(model => (
+              <div key={model.name}>
+                <div className="flex justify-between gap-2"><span className="break-all">{model.name}</span>
+                  <span className={model.loaded ? 'text-[#0e4f42]' : 'text-[#963d16]'}>{model.loaded ? 'Loaded' : 'Unavailable'}</span></div>
+                {model.error && <p className="text-[#963d16]">{model.error}</p>}
+              </div>
+            )) : <p className="text-[#526572]">No additional classifier enabled.</p>}
+          </div>
           <details className="mt-3 border-t border-[#E1E7EB] pt-3 text-[13px] text-[#526572]">
             <summary className="cursor-pointer font-medium text-[#172B34]">Technical details</summary>
             <div className="mt-2 space-y-1">

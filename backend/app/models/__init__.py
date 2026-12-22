@@ -54,6 +54,7 @@ class ModelPrediction(Base):
     target_finding = Column(String(64), default="Pneumothorax", nullable=False)
     pneumothorax_score = Column(Float, nullable=True)
     pathology_scores = Column(JSON, default=dict, nullable=False)
+    model_evidence = Column(JSON, nullable=True)  # old examinations lack comparison evidence
     calibrated = Column(Boolean, default=False, nullable=False)
     inference_latency_ms = Column(Float, nullable=True)
 

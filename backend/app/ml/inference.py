@@ -1,4 +1,5 @@
 import os
+import math
 import time
 from dataclasses import dataclass
 from typing import Optional
@@ -7,6 +8,8 @@ import torchxrayvision as xrv
 
 from ..core.config import settings
 from .preprocessing import PreprocessResult
+from .secondary_models import SecondaryModelService, RESNET_ID, EFFICIENTNET_ID
+from .model_agreement import build_model_evidence
 
 
 TARGET_PATHOLOGIES = [
@@ -42,6 +45,12 @@ class VigilModelService:
         self.loaded: bool = False
         self.load_error: Optional[str] = None
         self.pathologies: list[str] = []
+        self.secondary_models = []
+        if settings.VIGIL_SECONDARY_RESNET:
+            self.secondary_models.append(SecondaryModelService(RESNET_ID, cache_dir=settings.VIGIL_WEIGHTS_DIR))
+        if settings.VIGIL_EFFICIENTNET_CHECKPOINT is not None:
+            self.secondary_models.append(SecondaryModelService(EFFICIENTNET_ID, settings.VIGIL_EFFICIENTNET_CHECKPOINT))
+
 
     def available_devices(self) -> dict[str, bool]:
         mps_ok = bool(getattr(torch.backends, "mps", None) and torch.backends.mps.is_available())
@@ -63,6 +72,8 @@ class VigilModelService:
         chosen = self._select_device()
         try:
             model = xrv.models.DenseNet(weights=self.weights_name)
+            if getattr(model, "op_threshs", None) is None:
+                raise ValueError("Primary checkpoint must expose operating-point thresholds")
             model.eval()
             # Verify forward pass on chosen device; fall back to CPU if MPS/CUDA fails
             for candidate in ([chosen, "cpu"] if chosen != "cpu" else ["cpu"]):
@@ -80,6 +91,8 @@ class VigilModelService:
             self.pathologies = [str(p) for p in getattr(model, "pathologies", [])]
             self.loaded = True
             self.load_error = None
+            for secondary in self.secondary_models:
+                secondary.load(self.device)
         except Exception as exc:
             self.model = None
             self.loaded = False
@@ -126,10 +139,12 @@ class VigilModelService:
                 if raw_name in self.pathologies:
                     idx = self.pathologies.index(raw_name)
                     val = float(probs[idx])
-                    if not (val != val):  # guard against NaN
+                    if math.isfinite(val) and 0 <= val <= 1:
                         scores[display_name] = round(val, 4)
 
             pneumo = scores.get("Pneumothorax")
+            if pneumo is None:
+                raise ValueError("Primary pneumothorax score unavailable")
             return InferenceOutput(
                 status="available",
                 model_name=self.weights_name,
@@ -155,6 +170,15 @@ class VigilModelService:
                 embedding=None,
                 error_message=f"Inference failed: {exc}",
             )
+
+
+    def compare(self, image, primary: InferenceOutput) -> dict:
+        results = [model.predict(image) for model in self.secondary_models]
+        primary_result = {"name": self.weights_name, "checkpoint": self.model_version,
+                          "device": primary.device, "status": primary.status,
+                          "scores": primary.pathology_scores, "error": primary.error_message}
+        return build_model_evidence(primary_result, results,
+                                    settings.VIGIL_FLAG_THRESHOLD, settings.VIGIL_MODEL_DISAGREEMENT)
 
 
 model_service = VigilModelService()

@@ -28,6 +28,7 @@ def serialize_examination(exam: Examination) -> ExaminationOut:
             target_finding=p.target_finding,
             pneumothorax_score=p.pneumothorax_score,
             pathology_scores=p.pathology_scores or {},
+            model_evidence=p.model_evidence,
             calibrated=p.calibrated,
             inference_latency_ms=p.inference_latency_ms,
             heatmap_status=p.heatmap_status,
@@ -116,6 +117,7 @@ def ingest_radiograph_bytes(
     # Preprocess and run real inference
     prep = preprocess_radiograph(validated.pil_image)
     inf = model_service.predict(prep)
+    evidence = model_service.compare(validated.pil_image, inf)
 
     heatmap_path_str: Optional[str] = None
     heatmap_status = "unavailable"
@@ -142,7 +144,9 @@ def ingest_radiograph_bytes(
         exam.needs_manual_review = True
         shift = check_distribution_shift(None)
 
-    if validated.quality_warnings or (stability_label == "Unstable") or (shift.status == "Unfamiliarity warning"):
+    if (evidence["review_reasons"] or validated.quality_warnings
+            or stability_label in (None, "Unstable", "Unavailable")
+            or shift.status != "Within reference"):
         exam.needs_manual_review = True
 
     pred = ModelPrediction(
@@ -155,6 +159,7 @@ def ingest_radiograph_bytes(
         target_finding="Pneumothorax",
         pneumothorax_score=inf.pneumothorax_score,
         pathology_scores=inf.pathology_scores,
+        model_evidence=evidence,
         calibrated=inf.calibrated,
         inference_latency_ms=inf.latency_ms,
         heatmap_path=heatmap_path_str,
@@ -181,6 +186,7 @@ def ingest_radiograph_bytes(
                 "pneumothorax_score": inf.pneumothorax_score,
                 "heatmap_status": heatmap_status,
                 "shift_status": shift.status,
+                "model_comparison_review_reasons": evidence["review_reasons"],
             },
         )
     )

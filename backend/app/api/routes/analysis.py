@@ -33,6 +33,9 @@ def get_model_status():
         checkpoint=model_service.model_version,
         device=model_service.device,
         available_devices=model_service.available_devices(),
+        secondary_models=[{"name": m.name, "checkpoint": m.version, "device": m.device,
+                           "loaded": m.model is not None, "error": m.error}
+                          for m in model_service.secondary_models],
         pathologies=model_service.pathologies,
         load_error=model_service.load_error,
         reference_size=_get_reference_size(),

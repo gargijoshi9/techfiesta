@@ -14,6 +14,7 @@ class ModelPredictionOut(BaseModel):
     target_finding: str
     pneumothorax_score: Optional[float] = None
     pathology_scores: dict[str, float] = {}
+    model_evidence: Optional[dict[str, Any]] = None
     calibrated: bool
     inference_latency_ms: Optional[float] = None
     heatmap_status: str
@@ -154,6 +155,7 @@ class ModelStatusOut(BaseModel):
     checkpoint: str
     device: str
     available_devices: dict[str, bool]
+    secondary_models: list[dict[str, Any]] = []
     pathologies: list[str]
     load_error: Optional[str] = None
     reference_size: int = 0

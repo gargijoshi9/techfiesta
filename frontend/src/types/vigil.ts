@@ -7,6 +7,14 @@ export interface ModelPrediction {
   target_finding: string;
   pneumothorax_score: number | null;
   pathology_scores: Record<string, number>;
+  model_evidence?: {
+    models: { name: string; checkpoint: string; device: string; status: string; scores: Record<string, number>; error?: string | null }[];
+    findings: Record<string, { scores: Record<string, number>; spread: number | null; status: 'agreement' | 'disagreement' | 'insufficient_models' }>;
+    review_reasons: string[];
+    comparison_threshold: number;
+    spread_threshold: number;
+    score_semantics: string;
+  } | null;
   calibrated: boolean;
   inference_latency_ms: number | null;
   heatmap_status: 'available' | 'unavailable' | 'error';
@@ -113,6 +121,7 @@ export interface ModelStatus {
   checkpoint: string;
   device: string;
   available_devices: Record<string, boolean>;
+  secondary_models?: { name: string; checkpoint: string; device: string; loaded: boolean; error: string | null }[];
   pathologies: string[];
   load_error: string | null;
   reference_size: number;

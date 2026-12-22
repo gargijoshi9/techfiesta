@@ -4,7 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api.routes import analysis, cases, dashboard, health, queue
 from .core.config import settings
-from .db.database import Base, SessionLocal, engine
+from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column
 from .models import ModelMetadata
 from .ml.inference import model_service
 
@@ -12,6 +12,7 @@ from .ml.inference import model_service
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     Base.metadata.create_all(bind=engine)
+    ensure_model_evidence_column()
     model_service.load()
     db = SessionLocal()
     try:

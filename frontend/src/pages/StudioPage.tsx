@@ -343,6 +343,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             </div>
           )}
 
+          <p className="text-[13px] text-[#c5dade]">Primary model scores · {pred?.model_name ?? "Unavailable"}</p>
           {/* Model Findings */}
           <div className="space-y-2.5 rounded-xl border border-[#244b58] bg-[#153642] p-4">
             {pred?.pathology_scores && Object.keys(pred.pathology_scores).length > 0 ? (
@@ -365,6 +366,45 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             ) : (
               <p className="text-[14px] text-[#c5dade]">Model scores unavailable. Radiologist review is required.</p>
             )}
+          </div>
+
+          <div className="rounded-xl border border-[#244b58] bg-[#153642] p-4 space-y-3">
+            <h3 className="font-semibold text-white">Cross-model agreement</h3>
+            {pred?.model_evidence ? (
+              <>
+                <div className="space-y-2">
+                  {pred.model_evidence.models.map(model => (
+                    <div key={model.name} className="text-[12px]">
+                      <div className="flex justify-between gap-2">
+                        <span className="break-all text-[#d7e7ec]">{model.name}</span>
+                        <span className={model.status === 'available' ? 'text-[#73DFCA]' : 'text-[#FFCD90]'}>{model.status}</span>
+                      </div>
+                      {model.error && <p className="text-[#FFCD90]">{model.error}</p>}
+                    </div>
+                  ))}
+                </div>
+                {Object.entries(pred.model_evidence.findings).map(([finding, result]) => (
+                  <div key={finding} className="border-t border-[#244b58] pt-2 text-[13px]">
+                    <div className="flex justify-between gap-2">
+                      <strong>{finding}</strong>
+                      <span className={result.status === 'agreement' ? 'text-[#73DFCA]' : 'text-[#FFCD90]'}>
+                        {result.status.replaceAll('_', ' ')}
+                      </span>
+                    </div>
+                    {Object.entries(result.scores).map(([name, score]) => (
+                      <div key={name} className="flex justify-between gap-2 text-[#c5dade]">
+                        <span className="break-all">{name}</span><span>{score.toFixed(3)}</span>
+                      </div>
+                    ))}
+                    <p className="text-[#c5dade]">Score spread: {result.spread?.toFixed(3) ?? 'Unavailable'}</p>
+                  </div>
+                ))}
+                {pred.model_evidence.review_reasons.length > 0 && (
+                  <p className="text-[13px] text-[#FFCD90]">Manual review needed; cross-model comparison is unreliable.</p>
+                )}
+                <p className="text-[12px] text-[#c5dade]">{pred.model_evidence.score_semantics} Agreement does not establish correctness or urgency.</p>
+              </>
+            ) : <p className="text-[13px] text-[#c5dade]">Not recorded for this examination. Import a new image to compare models.</p>}
           </div>
 
           {/* Essential Reliability & Queue Status */}

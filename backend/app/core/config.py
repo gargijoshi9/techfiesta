@@ -1,5 +1,6 @@
 from pathlib import Path
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import Field
 
 
 # backend/app/core/config.py -> parents[3] is the repository root
@@ -21,8 +22,11 @@ class Settings(BaseSettings):
     VIGIL_UPLOADS_DIR: Path = REPO_ROOT / "data" / "uploads"
     VIGIL_HEATMAPS_DIR: Path = REPO_ROOT / "data" / "heatmaps"
     VIGIL_MODEL_WEIGHTS: str = "densenet121-res224-chex"
+    VIGIL_SECONDARY_RESNET: bool = True
+    VIGIL_EFFICIENTNET_CHECKPOINT: Path | None = None
+    VIGIL_MODEL_DISAGREEMENT: float = Field(default=0.25, gt=0, le=1)
     VIGIL_BYPASS_CAP: int = 2
-    VIGIL_FLAG_THRESHOLD: float = 0.50
+    VIGIL_FLAG_THRESHOLD: float = Field(default=0.50, gt=0, lt=1)
     VIGIL_MAX_UPLOAD_BYTES: int = 10 * 1024 * 1024
     VIGIL_MAX_IMAGE_PIXELS: int = 25_000_000
     VIGIL_MIN_IMAGE_DIM: int = 64

@@ -26,6 +26,7 @@ def is_flagged(exam: Examination, threshold: float) -> bool:
     pred = exam.prediction
     return bool(
         pred is not None
+        and not exam.needs_manual_review
         and pred.status == "available"
         and pred.pneumothorax_score is not None
         and pred.pneumothorax_score >= threshold
@@ -74,7 +75,7 @@ def select_next_index(
     if chosen.bypass_count >= cap:
         return chosen_idx, f"Bypass protection reached ({chosen.bypass_count}/{cap})"
     if chosen.needs_manual_review or (chosen.prediction and chosen.prediction.status != "available"):
-        return chosen_idx, "Model unavailable — manual review requested"
+        return chosen_idx, "Reliability concern — manual review requested"
     return chosen_idx, "Earliest arrival in queue"
 
 
