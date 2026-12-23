@@ -14,6 +14,7 @@ from .db.database import (
     ensure_region_columns,
 )
 from .models import ModelMetadata
+from .utils.storage import validate_storage
 from .ml.inference import model_service
 
 
@@ -29,6 +30,7 @@ async def lifespan(_app: FastAPI):
         # Never fall back silently to SQLite if the configured Neon database is unreachable.
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+    validate_storage(engine)
     model_service.load()
     db = SessionLocal()
     try:
@@ -71,3 +73,4 @@ app.include_router(cases.router)
 app.include_router(queue.router)
 app.include_router(triage.router)
 app.include_router(dashboard.router)
+

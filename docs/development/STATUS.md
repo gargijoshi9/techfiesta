@@ -1,5 +1,11 @@
 # Current Handoff
 
+## Dataset-independent clinical UI refinement (ZIP, not pushed)
+- Reworked Worklist, Examination Studio, review-order comparison, timed simulation and reliability pages with professional restrained clinical styling, plain-language findings and metrics, explicit unavailable states, clinician priority controls and technical details on demand.
+- Modified frontend App, styles, Header, ClinicalPriorityPanel, AnatomyPanel, all four pages plus TimedSimulation and types; added ClinicalUI components, clinicalLanguage helpers and fixture-only render test. No backend routes, ML logic, queue thresholds or schema changed. See docs/guides/CLINICAL_UI_PHASE.md.
+- TypeScript/Vite build, static render assertions and archived queue checks passed. Browser executable and full backend test dependencies unavailable, so real interactive workflow/visual and API tests remain local.
+- Next: integrate ZIP and follow local acceptance checklist, then implement calibration and evaluation when labelled data arrives.
+
 ## Phase 4 — Multi-region routing (ZIP, not pushed)
 - Added body-part selection, safe checkpoint routing, anatomy suggestions, reanalysis with audit/versioning, non-destructive migration, regional training and manifest checks.
 - Regional results remain manual-review-only; chest AI queue logic and metrics use confirmed chest examinations only.
@@ -55,3 +61,16 @@ Verification:
 
 Next exact step:
 - Start the backend and frontend locally, then confirm a flagged case appears first in the pending table and heatmap overlays load in Studio.
+
+## Dataset-independent clinical UI refinement
+- Reworked frontend App, global CSS, Header, WorklistPage, StudioPage, SimulatorPage, TimedSimulation, ReliabilityPage, ClinicalPriorityPanel, AnatomyPanel and the model prediction type; added ClinicalUI components, clinicalLanguage helpers, and a fixture render test.
+- Preserved existing APIs and rules; no ML, DB or scheduling changes. Metrics without evidence are unavailable, synthetic simulation is explicitly identified, and uncalibrated model scores are not presented as probabilities or severity.
+- Verification: production TypeScript/Vite build, frontend fixture render/wording checks, and archived offline queue checks passed. Browser visual and live API checks unavailable; backend test environment not installed.
+- Next exact step: run the local visual/interaction checklist in `docs/guides/CLINICAL_UI_PHASE.md` before committing. Actual calibration and evaluation still require the labelled datasets.
+
+## Phase 6 — Shared research media (ZIP, not pushed)
+- Added database binary storage with scoped media references, SHA-256/size/type checks, and transactional upload/reanalysis/delete. SQLite local mode retained, no fallback on shared failures.
+- Added Alembic 0004, repaired old SQLite reference_version startup migration, expanded health fields, added legacy Neon media backfill script (dry-run default), and storage validation / isolated database / API tests.
+- Files: backend config, database, models, main, ingestion, cases and health routes, schemas, storage, .env.example, API test; new media_validation, migration, script, tests, and docs/guides/SHARED_MEDIA_PHASE6.md.
+- Evidence: 44 pure tests passed, compileall passed, clinical frontend build and archived queue checks passed. Database integration and actual Neon operations not verified here (missing dependencies and no credentials used).
+- Next exact step: configure matching isolated Neon test DB on both laptops, migrate once, run locally, then follow two-laptop acceptance test. Local-only SQLite examination history is not automatically merged.

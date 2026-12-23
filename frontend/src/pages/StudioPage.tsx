@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  AlertTriangle,
+  ImageOff,
   ArrowLeft,
   CheckCircle2,
   ChevronLeft,
@@ -15,7 +15,9 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from '../components/ui/InfoTooltip';
 import { ClinicalPriorityPanel, type PriorityActions } from '../components/ClinicalPriorityPanel';
-import { confirmedChest } from '../types/vigil';
+import { Badge } from '../components/ui/ClinicalUI';
+import { findingDescriptions, formatScore, caseAssessment, advisoryText, shiftText, stabilityText, modelLabel } from '../utils/clinicalLanguage';
+import { confirmedChest, regionLabel } from '../types/vigil';
 import { AnatomyPanel } from '../components/AnatomyPanel';
 import type { BodyPart, Examination } from '../types/vigil';
 
@@ -46,7 +48,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
-  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(false);
+  const [imageFailed,setImageFailed]=useState(false);
+  const [overlayFailed,setOverlayFailed]=useState(false);
   const [heatmapOpacity, setHeatmapOpacity] = useState(0.65);
   const [brightness, setBrightness] = useState(100);
   const [contrast, setContrast] = useState(100);
@@ -66,12 +70,14 @@ export const StudioPage: React.FC<StudioPageProps> = ({
     setContrast(100);
   };
 
+  useEffect(()=>{ resetView(); setShowHeatmap(false);setImageFailed(false);setOverlayFailed(false);setHeatmapOpacity(.65);setDragging(false); },[exam?.id,exam?.region_version]);
+
   if (!exam) {
     return (
-      <div className="rounded-2xl border border-[#E1E7EB] bg-white p-12 text-center">
+      <div className="clinic-card clinic-empty">
         <h2 className="text-[18px] font-semibold text-[#172B34]">No examination selected</h2>
         <p className="mt-1.5 text-[14px] text-[#526572]">
-          Upload or import a chest X-ray in the worklist to inspect it here.
+          Upload or import an X-ray in the worklist to inspect it here.
         </p>
         <button
           type="button"
@@ -87,8 +93,9 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
   const isChest = confirmedChest(exam);
   const pred = exam.region_source === "legacy_unconfirmed" ? null : exam.prediction;
-  const heatmapAvailable = isChest && pred?.heatmap_status === 'available' && !!pred.heatmap_url;
+  const heatmapAvailable = isChest && pred?.heatmap_status === 'available' && !!pred.heatmap_url && !overlayFailed && !imageFailed;
   const heatmapActive = showHeatmap && heatmapAvailable;
+  const evidenceFindings=Object.entries(pred?.model_evidence?.findings??{});
 
   return (
     <div className="space-y-5">
@@ -105,7 +112,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           </button>
           <div className="flex items-center gap-1.5">
             <h1 className="text-[28px] font-[650] leading-tight tracking-[-0.02em] text-[#172B34] tabular-nums">
-              Examination {exam.case_code}
+              {exam.case_code} · {regionLabel(exam.body_part)}
             </h1>
             <InfoTooltip text={`Source file: ${exam.original_filename}`} label="Source filename" />
           </div>
@@ -124,7 +131,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-3 text-[14px] font-medium text-[#172B34] hover:border-[#73DFCA] disabled:opacity-40"
           >
             <ChevronLeft className="h-4 w-4" />
-            Previous examination
+            Previous
           </button>
 
           <select
@@ -154,16 +161,16 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             }}
             className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-3 text-[14px] font-medium text-[#172B34] hover:border-[#73DFCA] disabled:opacity-40"
           >
-            Next examination
+            Next
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
       </div>
 
       {/* Two-Column Viewer & Findings */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+      <div className="clinic-grid">
         {/* Left: Dark Medical Image Viewer */}
-        <div className="rounded-2xl border border-[#16333d] bg-[#050D12] p-5 text-white">
+        <div className="rounded-xl border border-[#293e4d] bg-[#111c25] p-4 text-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#142f38] pb-3">
             <div className="flex items-center gap-2">
               <div className="inline-flex rounded-lg border border-[#214754] bg-[#0e252e] p-1 text-[13px]">
@@ -186,7 +193,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
                   }`}
                 >
                   <Flame className="h-3.5 w-3.5" />
-                  {heatmapAvailable ? 'Heatmap' : 'Heatmap unavailable'}
+                  {heatmapAvailable ? 'AI overlay' : 'Overlay unavailable'}
                 </button>
               </div>
               <InfoTooltip
@@ -199,7 +206,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setZoom((z) => Math.max(1, +(z - 0.25).toFixed(2)))}
+                onClick={() => { if(zoom<=1.25)setPan({x:0,y:0});setZoom((z) => Math.max(1, +(z - 0.25).toFixed(2))); }}
                 className="rounded-md border border-[#214754] bg-[#0e252e] p-2 text-[#c5dade] hover:text-white"
                 title="Zoom out"
                 aria-label="Zoom out"
@@ -231,14 +238,17 @@ export const StudioPage: React.FC<StudioPageProps> = ({
 
           {!heatmapAvailable && (
             <div className="mt-3 rounded-lg border border-[#244b58] bg-[#0e252e] px-3 py-2 text-[13px] text-[#c5dade]">
-              Heatmap is unavailable for this examination. Original radiograph is displayed.
+              AI attention overlay unavailable for this examination.
             </div>
           )}
 
           {/* Interactive Viewport */}
           <div
-            className="relative my-3 flex h-[480px] items-center justify-center overflow-hidden rounded-xl border border-[#142f38] bg-[#02070a] select-none"
+            className="relative my-3 flex h-[min(480px,65vh)] items-center justify-center overflow-hidden rounded-xl border border-[#142f38] bg-[#02070a] select-none"
             style={{ cursor: zoom > 1 ? (dragging ? 'grabbing' : 'grab') : 'default' }}
+            tabIndex={0}
+            aria-label="X-ray viewer. Use arrow keys to pan when zoomed."
+            onKeyDown={e=>{if(zoom<=1)return; const moves:Record<string,[number,number]>={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]};const m=moves[e.key];if(m){e.preventDefault();setPan(p=>({x:p.x+m[0],y:p.y+m[1]}))}}}
             onMouseDown={(e) => {
               if (zoom <= 1) return;
               setDragging(true);
@@ -252,22 +262,24 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             onMouseLeave={() => setDragging(false)}
           >
             <div
-              className="relative inline-block transition-transform duration-75"
+              className="relative inline-block max-w-full transition-transform duration-75"
               style={{
                 transform: `translate(${pan.x}px, ${pan.y}px) scale(${zoom})`,
                 filter: `brightness(${brightness}%) contrast(${contrast}%)`,
               }}
             >
-              <img
+              {imageFailed?<div className="p-6 text-center text-[#c5dade]"><ImageOff className="mx-auto mb-2"/>Image unavailable on this device.</div>:<img
                 src={exam.image_url}
+                onError={()=>setImageFailed(true)}
                 alt={`Radiograph ${exam.case_code}`}
                 draggable={false}
-                className="max-h-[455px] w-auto object-contain"
-              />
+                className="max-h-[min(455px,60vh)] max-w-full w-auto object-contain"
+              />}
               {heatmapActive && pred?.heatmap_url && (
                 <img
                   src={pred.heatmap_url + "?v=" + exam.region_version}
-                  alt="Model attribution heatmap"
+                  alt="Model attention overlay"
+                  onError={()=>{setOverlayFailed(true);setShowHeatmap(false)}}
                   draggable={false}
                   style={{ opacity: heatmapOpacity }}
                   className="pointer-events-none absolute inset-0 h-full w-full object-contain"
@@ -281,7 +293,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
             {heatmapActive ? (
               <label className="flex flex-col gap-1.5 text-[#c5dade]">
                 <span className="flex justify-between">
-                  <span>Heatmap opacity</span>
+                  <span>Overlay opacity</span>
                   <span className="tabular-nums">{Math.round(heatmapOpacity * 100)}%</span>
                 </span>
                 <input
@@ -296,7 +308,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({
               </label>
             ) : (
               <div className="flex items-center text-[13px] text-[#7f9ca6]">
-                Switch to Heatmap to adjust overlay opacity.
+                Select AI overlay to change its visibility.
               </div>
             )}
             <label className="flex flex-col gap-1.5 text-[#c5dade]">
@@ -332,234 +344,35 @@ export const StudioPage: React.FC<StudioPageProps> = ({
           </div>
         </div>
 
-        {/* Right: Dark AI Findings Panel */}
-        <aside className="space-y-4 rounded-2xl border border-[#193c48] bg-[#102C36] p-5 text-white sm:p-6">
-          <AnatomyPanel key={exam.id + ":" + exam.region_version} exam={exam} disabled={!!busyAction} onUpdate={onUpdateRegion} />
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[18px] font-semibold text-white">AI findings</h2>
-            <span className="inline-flex items-center gap-1 rounded-md bg-[#173945] px-2.5 py-1 text-[12px] font-medium text-[#d5ecef]">
-              Uncalibrated
-              <InfoTooltip
-                dark
-                text="The model score has not been validated as a clinical probability."
-              />
-            </span>
-          </div>
-
-          {pred?.error_message && (
-            <div className="rounded-lg border border-[#fecdca] bg-[#fee4e2] p-3 text-[13px] text-[#b42318]">
-              {pred.error_message}
+        <aside className="space-y-4 min-w-0">
+          <section className="clinic-card card-pad space-y-4">
+            <div className="flex flex-wrap justify-between gap-2 items-center">
+              <h2 className="clinic-section-title">AI findings report</h2>
+              <Badge tone={caseAssessment(exam).tone}>{caseAssessment(exam).label}</Badge>
             </div>
-          )}
-
-          <p className="text-[13px] text-[#c5dade]">Primary model scores · {pred?.model_name ?? "Unavailable"}</p>
-          {/* Model Findings */}
-          <div className="space-y-2.5 rounded-xl border border-[#244b58] bg-[#153642] p-4">
-            {pred?.pathology_scores && Object.keys(pred.pathology_scores).length > 0 ? (
-              Object.entries(pred.pathology_scores).map(([name, val]) => (
-                <div key={name} className="space-y-1">
-                  <div className="flex justify-between text-[14px]">
-                    <span className={name === 'Pneumothorax' ? 'font-semibold text-[#73DFCA]' : 'text-[#d7e7ec]'}>
-                      {name}
-                    </span>
-                    <span className="font-medium tabular-nums">{val.toFixed(3)}</span>
-                  </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#244b58]">
-                    <div
-                      className={`h-full ${name === 'Pneumothorax' ? 'bg-[#73DFCA]' : 'bg-[#6ba0b0]'}`}
-                      style={{ width: `${Math.min(100, Math.round(val * 100))}%` }}
-                    />
-                  </div>
-                </div>
-              ))
-            ) : (
-              <p className="text-[14px] text-[#c5dade]">Model scores unavailable. Radiologist review is required.</p>
-            )}
-          </div>
-
-          {isChest && <>
-          <div className="rounded-xl border border-[#244b58] bg-[#153642] p-4 space-y-3">
-            <h3 className="font-semibold text-white">Cross-model agreement</h3>
-            {pred?.model_evidence ? (
-              <>
-                <div className="space-y-2">
-                  {pred.model_evidence.models.map(model => (
-                    <div key={model.name} className="text-[12px]">
-                      <div className="flex justify-between gap-2">
-                        <span className="break-all text-[#d7e7ec]">{model.name}</span>
-                        <span className={model.status === 'available' ? 'text-[#73DFCA]' : 'text-[#FFCD90]'}>{model.status}</span>
-                      </div>
-                      {model.error && <p className="text-[#FFCD90]">{model.error}</p>}
-                    </div>
-                  ))}
-                </div>
-                {Object.entries(pred.model_evidence.findings).map(([finding, result]) => (
-                  <div key={finding} className="border-t border-[#244b58] pt-2 text-[13px]">
-                    <div className="flex justify-between gap-2">
-                      <strong>{finding}</strong>
-                      <span className={result.status === 'agreement' ? 'text-[#73DFCA]' : 'text-[#FFCD90]'}>
-                        {result.status.replaceAll('_', ' ')}
-                      </span>
-                    </div>
-                    {Object.entries(result.scores).map(([name, score]) => (
-                      <div key={name} className="flex justify-between gap-2 text-[#c5dade]">
-                        <span className="break-all">{name}</span><span>{score.toFixed(3)}</span>
-                      </div>
-                    ))}
-                    <p className="text-[#c5dade]">Score spread: {result.spread?.toFixed(3) ?? 'Unavailable'}</p>
-                  </div>
-                ))}
-                {pred.model_evidence.review_reasons.length > 0 && (
-                  <p className="text-[13px] text-[#FFCD90]">Manual review needed; cross-model comparison is unreliable.</p>
-                )}
-                <p className="text-[12px] text-[#c5dade]">{pred.model_evidence.score_semantics} Agreement does not establish correctness or urgency.</p>
-              </>
-            ) : <p className="text-[13px] text-[#c5dade]">Not recorded for this examination. Import a new image to compare models.</p>}
-          </div>
-
-          {/* Essential Reliability & Queue Status */}
-          <div className="divide-y divide-[#1d424e] text-[14px]">
-            <div className="flex items-center justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#c5dade]">
-                Prediction stability
-                <InfoTooltip
-                  dark
-                  text="Measures how consistently the model responds to small image variations."
-                />
-              </span>
-              <span className="font-medium text-white">
-                {pred?.stability_label ?? 'Unavailable'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#c5dade]">
-                Distribution check
-                <InfoTooltip
-                  dark
-                  text="Compares the image with the reference dataset."
-                />
-              </span>
-              <span
-                className={`font-medium ${
-                  pred?.shift_status === 'Unfamiliarity warning' ? 'text-[#FFCD90]' : 'text-white'
-                }`}
-              >
-                {pred?.shift_status ?? 'Reference data insufficient'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between py-2.5">
-              <span className="text-[#c5dade]">Queue protection</span>
-              <span className="font-medium text-white tabular-nums">
-                {exam.bypass_count} bypasses · {exam.review_status === 'reviewed' ? 'Reviewed' : 'Pending'}
-              </span>
-            </div>
-          </div>
-
-          {/* Unfamiliarity or Quality Warnings */}
-          {(pred?.shift_status === 'Unfamiliarity warning' || exam.quality_warnings.length > 0) && (
-            <div className="rounded-xl border border-[#6e4b1f] bg-[#2e2314] p-3 text-[13px] text-[#FFCD90]">
-              <div className="flex items-center gap-1.5 font-medium">
-                <AlertTriangle className="h-4 w-4" />
-                Attention required
-              </div>
-              <ul className="mt-1 list-disc space-y-0.5 pl-4">
-                {pred?.shift_status === 'Unfamiliarity warning' && (
-                  <li>This radiograph differs from the reference dataset.</li>
-                )}
-                {exam.quality_warnings.map((w, i) => (
-                  <li key={i}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {/* Collapsed Technical Details */}
-          <details className="border-t border-[#1d424e] pt-3 text-[13px] text-[#c5dade]">
-            <summary className="cursor-pointer font-medium text-[#9ec0ca]">Technical details</summary>
-            <div className="mt-2.5 space-y-1.5 text-[12.5px]">
-              <div className="flex justify-between gap-2">
-                <span>Model checkpoint</span>
-                <span className="text-right text-white">{pred?.model_version ?? '—'}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Device</span>
-                <span className="text-white">{pred?.device ?? '—'}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Inference time</span>
-                <span className="text-white tabular-nums">
-                  {pred?.inference_latency_ms ? `${pred.inference_latency_ms} ms` : '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>TTA std deviation</span>
-                <span className="text-white tabular-nums">
-                  {pred?.tta_std_score !== null && pred?.tta_std_score !== undefined
-                    ? pred.tta_std_score.toFixed(4)
-                    : '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Distribution distance</span>
-                <span className="text-white tabular-nums">
-                  {pred?.shift_distance !== null && pred?.shift_distance !== undefined
-                    ? pred.shift_distance.toFixed(4)
-                    : '—'}
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Image resolution</span>
-                <span className="text-white tabular-nums">
-                  {exam.width} × {exam.height} px ({exam.image_format})
-                </span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Contrast std dev</span>
-                <span className="text-white tabular-nums">{exam.contrast_std ?? '—'}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Original filename</span>
-                <span className="truncate text-right text-white" title={exam.original_filename}>
-                  {exam.original_filename}
-                </span>
-              </div>
-            </div>
-          </details>
-
-          </>}
-          <p className="text-[13px] text-[#c5dade]">
-            Scores are uncalibrated. Radiologist review is required.
-          </p>
-
-          <ClinicalPriorityPanel key={exam.id} exam={exam} disabled={!!busyAction}
-            onSetPriority={onSetPriority} onAcknowledge={onAcknowledge} />
-          {/* Actions */}
-          <div className="flex gap-2.5">
-            {exam.review_status === 'pending' ? (
-              <button
-                type="button"
-                disabled={!!busyAction}
-                onClick={() => onReview(exam.id)}
-                className="h-10 flex-1 rounded-lg bg-[#73DFCA] px-4 text-[14px] font-medium text-[#102F39] hover:bg-[#5ed4bd] disabled:opacity-50"
-              >
-                Complete review
-              </button>
-            ) : (
-              <div className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#173945] text-[13px] font-medium text-[#73DFCA]">
-                <CheckCircle2 className="h-4 w-4" /> Reviewed
-              </div>
-            )}
-            <button
-              type="button"
-              disabled={!!busyAction}
-              onClick={() => onDelete(exam.id)}
-              title="Delete examination"
-              aria-label="Delete examination"
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-[#4b2d30] bg-[#2c191c] px-3.5 text-[#f9b4ae] hover:bg-[#3e2226]"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          </div>
+            <div className="clinic-notice">AI findings are research signals, not diagnoses. A lower score does not rule out disease. Review the original scan and clinical context.</div>
+            <div className="flex justify-between gap-2 items-center"><p className="text-sm font-semibold">Reported findings</p><Badge>{pred?.calibrated?'Calibrated research scores':'Uncalibrated scores'}</Badge></div>
+            <p className="clinic-muted">Scores range from 0 to 1. Higher values indicate a stronger model signal, not a validated probability or severity level.</p>
+            {pred?.status==='available'&&Object.keys(pred.pathology_scores??{}).length>0?<div className="space-y-3">
+              {Object.entries(pred.pathology_scores).map(([name,val])=><div key={name} className="border-b border-[#e4ebee] pb-3">
+                <div className="flex items-center justify-between gap-2"><strong>{name}</strong><span className="font-semibold tabular-nums">{formatScore(val)}</span></div>
+                <p className="clinic-muted mb-2">{findingDescriptions[name]??'Research finding score.'}</p>
+                <div className="clinic-progress" aria-hidden="true"><span style={{width:Math.max(0,Math.min(100,val*100))+'%'}}/></div>
+              </div>)}
+            </div>:<div className="clinic-notice warn">AI findings unavailable. Review the original image.{pred?.error_message&&<details className="mt-2"><summary>System detail</summary><p className="break-words">{pred.error_message}</p></details>}</div>}
+            <h3 className="font-semibold">AI reliability checks</h3>
+            <dl className="clinic-dl">
+              {isChest&&<><div><dt>Models agree on findings</dt><dd>{evidenceFindings.length ? (evidenceFindings.every(([,x])=>x.status==='agreement')?'Agreement recorded':'Check model differences'):'Not assessed'}</dd></div><div><dt>Consistency with small image changes</dt><dd>{stabilityText(pred?.stability_label)}</dd></div><div><dt>Similarity to reference images</dt><dd>{shiftText(pred?.shift_status)}</dd></div></>}
+              <div><dt>Routine AI overtakes</dt><dd>{exam.bypass_count}{exam.is_protected?' · protected':''}</dd></div>
+            </dl>
+            {(exam.needs_manual_review||exam.quality_warnings.length>0||exam.review_advisories?.length>0)&&<div className="clinic-notice warn"><strong>Clinician attention needed</strong><ul className="list-disc pl-4 mt-1">{[...new Set([...(exam.review_advisories??[]),...exam.quality_warnings])].map(r=><li key={r}>{advisoryText(r)}</li>)}</ul><p className="mt-2">These checks do not assign clinical urgency.</p></div>}
+            {isChest&&<details className="clinic-details"><summary>Compare AI models</summary><p className="clinic-muted mt-2">The models use different scales. Agreement is only a research check and does not establish correctness.</p>{pred?.model_evidence?<div className="space-y-3 mt-3">{(pred.model_evidence.models??[]).map(m=><div key={m.name} className="clinic-muted">{modelLabel(m.name)}: {m.status}{m.error?' · '+m.error:''}</div>)}{evidenceFindings.map(([name,r])=><div key={name} className="border-t border-[#e2e9ed] pt-2"><div className="flex justify-between gap-2"><strong>{name}</strong><Badge tone={r.status==='agreement'?'teal':'amber'}>{r.status==='agreement'?'Agree':r.status==='disagreement'?'Differ':'Not enough results'}</Badge></div>{Object.entries(r.scores).map(([m,v])=><div className="flex justify-between gap-2 clinic-muted" key={m}>{modelLabel(m)}<span>{formatScore(v)}</span></div>)}<p className="clinic-muted">Score difference: {formatScore(r.spread)}</p></div>)}</div>:<p className="clinic-muted mt-2">No comparison recorded.</p>}</details>}
+            <details className="clinic-details"><summary>Scan and technical details</summary><dl className="clinic-dl mt-2">
+              <div><dt>Source file</dt><dd>{exam.original_filename}</dd></div><div><dt>Image size</dt><dd>{exam.width} × {exam.height} ({exam.image_format})</dd></div><div><dt>Model</dt><dd>{pred?.model_name??'Unavailable'}</dd></div><div><dt>Model version</dt><dd>{pred?.model_version??'Unavailable'}</dd></div><div><dt>Processing device</dt><dd>{pred?.device??'—'}</dd></div><div><dt>Processing time</dt><dd>{pred?.inference_latency_ms!=null?pred.inference_latency_ms+' ms':'—'}</dd></div><div><dt>Prediction variation (TTA standard deviation)</dt><dd>{formatScore(pred?.tta_std_score)}</dd></div><div><dt>Reference distance</dt><dd>{formatScore(pred?.shift_distance)}</dd></div><div><dt>Reference threshold</dt><dd>{formatScore(pred?.shift_threshold)}</dd></div><div><dt>Reference version</dt><dd>{pred?.reference_version??'—'}</dd></div><div><dt>Reference image count</dt><dd>{pred?.shift_reference_size??'—'}</dd></div><div><dt>Image contrast measure</dt><dd>{exam.contrast_std??'—'}</dd></div></dl></details>
+          </section>
+          <section className="clinic-card card-pad space-y-4"><h2 className="clinic-section-title">Review actions</h2><ClinicalPriorityPanel key={exam.id} exam={exam} disabled={!!busyAction} onSetPriority={onSetPriority} onAcknowledge={onAcknowledge}/><AnatomyPanel key={exam.id+':'+exam.region_version} exam={exam} disabled={!!busyAction} onUpdate={onUpdateRegion}/>
+            <div className="flex gap-2">{exam.review_status==='pending'?<button className="clinic-btn clinic-btn-primary flex-1" disabled={!!busyAction} onClick={()=>{if(window.confirm('Confirm that you have reviewed the examination?'))onReview(exam.id)}}><CheckCircle2 size={17}/>Complete review</button>:<Badge tone="teal"><CheckCircle2 size={15}/>Review completed</Badge>}<button className="clinic-btn clinic-btn-danger" disabled={!!busyAction} onClick={()=>onDelete(exam.id)} aria-label="Delete examination" title="Delete examination"><Trash2 size={17}/></button></div>
+          </section>
         </aside>
       </div>
     </div>

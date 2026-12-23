@@ -1,310 +1,38 @@
-import React, { useMemo, useState } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { InfoTooltip } from '../components/ui/InfoTooltip';
+import { useState } from 'react';
+import { ShieldCheck, FileCheck2, ScanLine, Clock } from 'lucide-react';
+import { Badge, Metric, Pager } from '../components/ui/ClinicalUI';
+import { decisionText, humanEvent, formatScore, modelLabel } from '../utils/clinicalLanguage';
 import type { AuditEvent, ModelMetrics, ModelStatus } from '../types/vigil';
-
-interface ReliabilityPageProps {
-  status: ModelStatus | null;
-  metrics: ModelMetrics | null;
-  audit: AuditEvent[];
-}
-
-const AUDIT_PAGE_SIZE = 10;
-
-const EVENT_LABELS: Record<string, string> = {
-  examination_reviewed: 'Review completed',
-  examination_ingested: 'Examination imported',
-  manual_priority_updated: 'Priority updated',
-  examination_deleted: 'Examination removed',
-  research_data_cleared: 'Worklist cleared',
-};
-
-function formatAuditDetails(ev: AuditEvent): string {
-  const d = ev.details || {};
-  if (ev.event_type === 'examination_reviewed') {
-    const action = d.action_type === 'manual_override' ? 'Manual override' : 'Suggested review';
-    const displaced = Array.isArray(d.displaced_case_codes) && d.displaced_case_codes.length > 0
-      ? ` · Displaced ${d.displaced_case_codes.join(', ')}`
-      : '';
-    return `${action}${displaced}`;
-  }
-  if (ev.event_type === 'examination_region_updated') return `${d.previous_body_part} → ${d.body_part} · ${d.reason}`;
-  if (ev.event_type === 'examination_ingested') {
-    const score = typeof d.pneumothorax_score === 'number' ? d.pneumothorax_score.toFixed(3) : 'Unavailable';
-    const shift = typeof d.shift_status === 'string' ? ` · ${d.shift_status}` : '';
-    return `Score ${score}${shift}`;
-  }
-  if (ev.event_type === 'manual_priority_updated') {
-    return d.manual_priority ? 'Marked as emergency priority' : 'Emergency priority removed';
-  }
-  if (ev.event_type === 'research_data_cleared') {
-    return `Removed ${d.deleted_count ?? 0} examination(s)`;
-  }
-  return 'Recorded';
-}
-
-export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metrics, audit }) => {
-  const [auditPage, setAuditPage] = useState(1);
-
-  const stabilityCategories = ['Stable', 'Moderate variability', 'Unstable'];
-  const totalProcessed = metrics?.available_count || 0;
-  const ev = metrics?.evaluation ?? null;
-
-  const totalAuditPages = Math.max(1, Math.ceil(audit.length / AUDIT_PAGE_SIZE));
-  const safeAuditPage = Math.min(auditPage, totalAuditPages);
-  const pagedAudit = useMemo(() => {
-    const start = (safeAuditPage - 1) * AUDIT_PAGE_SIZE;
-    return audit.slice(start, start + AUDIT_PAGE_SIZE);
-  }, [audit, safeAuditPage]);
-
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] font-[650] leading-tight tracking-[-0.02em] text-[#172B34]">
-          Model reliability
-        </h1>
-        <span
-          className={`inline-flex items-center gap-2 rounded-full px-3.5 py-1 text-[13px] font-medium ${
-            status?.loaded ? 'bg-[#d7f7ef] text-[#0e4f42]' : 'bg-[#fee4e2] text-[#b42318]'
-          }`}
-        >
-          <span className={`h-2 w-2 rounded-full ${status?.loaded ? 'bg-[#12b76a]' : 'bg-[#f04438]'}`} />
-          {status?.loaded ? 'Model available' : 'Model unavailable'}
-        </span>
-      </div>
-
-      <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5">
-        <h2 className="text-lg font-semibold">Regional model readiness</h2>
-        <p className="my-2 text-sm text-[#526572]">Checkpoint readiness is not clinical validation. Regional results never change AI queue priority. Chest metrics below exclude other regions.</p>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {status?.regional_models?.map(m => <div key={m.region} className="rounded-lg border p-3 text-sm"><strong className="capitalize">{m.region}</strong><div>{m.status}</div></div>)}
-        </div>
-      </div>
-      {/* Top Grid: Model Overview & Model Evaluation */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        {/* Model Overview */}
-        <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
-          <h2 className="text-[18px] font-semibold text-[#172B34]">Model overview</h2>
-          <div className="mt-4 divide-y divide-[#E1E7EB] text-[14px]">
-            <div className="flex justify-between py-2.5">
-              <span className="text-[#526572]">Model</span>
-              <span className="font-medium text-[#172B34]">{status?.model_name ?? '—'}</span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="text-[#526572]">Device</span>
-              <span className="font-medium uppercase text-[#172B34]">{status?.device ?? '—'}</span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="text-[#526572]">Examinations</span>
-              <span className="font-semibold text-[#172B34] tabular-nums">
-                {metrics?.processed_count ?? 0}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#526572]">
-                Average inference time
-                <InfoTooltip text="Time taken by the model to process an examination." />
-              </span>
-              <span className="font-medium text-[#172B34] tabular-nums">
-                {metrics?.avg_inference_latency_ms !== null && metrics?.avg_inference_latency_ms !== undefined
-                  ? `${metrics.avg_inference_latency_ms} ms`
-                  : '—'}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#526572]">
-                Active reference version
-                <InfoTooltip text="Configured reference embedding set used for new examinations." />
-              </span>
-              <span className="font-medium text-[#172B34]">
-                {metrics?.reference_version ?? status?.reference_version ?? '—'}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#526572]">
-                Reference images
-                <InfoTooltip text="Compares the image with the reference dataset." />
-              </span>
-              <span className="font-medium text-[#172B34] tabular-nums">
-                {metrics?.reference_size ?? 0}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="inline-flex items-center gap-1.5 text-[#526572]">
-                Distribution threshold
-                <InfoTooltip text="95th-percentile leave-one-out cosine distance threshold of the active reference set." />
-              </span>
-              <span className="font-medium text-[#172B34] tabular-nums">
-                {metrics?.reference_threshold !== null && metrics?.reference_threshold !== undefined
-                  ? metrics.reference_threshold.toFixed(4)
-                  : status?.reference_threshold !== null && status?.reference_threshold !== undefined
-                  ? status.reference_threshold.toFixed(4)
-                  : '—'}
-              </span>
-            </div>
-            <div className="flex justify-between py-2.5">
-              <span className="text-[#526572]">Distribution alerts</span>
-              <span className="font-semibold text-[#963d16] tabular-nums">
-                {metrics?.distribution_warning_count ?? 0}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-2 border-t border-[#E1E7EB] pt-3 text-[13px]">
-            <h3 className="font-semibold text-[#172B34]">Additional classifiers</h3>
-            {status?.secondary_models?.length ? status.secondary_models.map(model => (
-              <div key={model.name}>
-                <div className="flex justify-between gap-2"><span className="break-all">{model.name}</span>
-                  <span className={model.loaded ? 'text-[#0e4f42]' : 'text-[#963d16]'}>{model.loaded ? 'Loaded' : 'Unavailable'}</span></div>
-                {model.error && <p className="text-[#963d16]">{model.error}</p>}
-              </div>
-            )) : <p className="text-[#526572]">No additional classifier enabled.</p>}
-          </div>
-          <details className="mt-3 border-t border-[#E1E7EB] pt-3 text-[13px] text-[#526572]">
-            <summary className="cursor-pointer font-medium text-[#172B34]">Technical details</summary>
-            <div className="mt-2 space-y-1">
-              <div className="flex justify-between gap-2">
-                <span>Checkpoint identifier</span>
-                <span className="text-right text-[#172B34]">{status?.checkpoint ?? '—'}</span>
-              </div>
-              <div className="flex justify-between gap-2">
-                <span>Available devices</span>
-                <span className="text-[#172B34]">
-                  {status?.available_devices
-                    ? Object.entries(status.available_devices)
-                        .filter(([, ok]) => ok)
-                        .map(([k]) => k.toUpperCase())
-                        .join(', ')
-                    : '—'}
-                </span>
-              </div>
-            </div>
-          </details>
-        </div>
-
-        {/* Model Evaluation & Prediction Stability */}
-        <div className="space-y-5">
-          <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
-            <h2 className="text-[18px] font-semibold text-[#172B34]">Model evaluation</h2>
-            {ev ? (
-              <div className="mt-3 space-y-2 text-[14px] tabular-nums">
-                <div className="rounded-lg bg-[#fff3e0] px-3 py-1.5 text-[13px] text-[#8c450c]">
-                  {ev.exploratory ? 'Exploratory evaluation' : 'Held-out evaluation'} · {ev.sample_count} images
-                </div>
-                <div className="divide-y divide-[#E1E7EB]">
-                  <div className="flex justify-between py-2"><span>Sensitivity</span><strong>{ev.sensitivity.toFixed(3)}</strong></div>
-                  <div className="flex justify-between py-2"><span>Specificity</span><strong>{ev.specificity.toFixed(3)}</strong></div>
-                  <div className="flex justify-between py-2"><span>F1 score</span><strong>{ev.f1.toFixed(3)}</strong></div>
-                  <div className="flex justify-between py-2"><span>AUROC</span><strong>{ev.auroc !== null ? ev.auroc.toFixed(3) : 'Single class'}</strong></div>
-                </div>
-              </div>
-            ) : (
-              <div className="mt-3 rounded-xl border border-[#E1E7EB] bg-[#F5F7F9] p-4">
-                <div className="text-[15px] font-semibold text-[#172B34]">Evaluation pending</div>
-                <p className="mt-1 text-[14px] text-[#526572]">
-                  A labelled test dataset is required to calculate performance metrics.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Compact Prediction Stability Bars */}
-          <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-[18px] font-semibold text-[#172B34]">Prediction stability</h2>
-              <InfoTooltip text="Measures how consistently the model responds to small image variations." />
-            </div>
-            <div className="mt-4 space-y-3">
-              {stabilityCategories.map((label) => {
-                const count = metrics?.stability_counts?.[label] ?? 0;
-                const pct = totalProcessed > 0 ? Math.round((count / totalProcessed) * 100) : 0;
-                return (
-                  <div key={label} className="space-y-1">
-                    <div className="flex justify-between text-[14px] tabular-nums">
-                      <span className="text-[#172B34]">{label}</span>
-                      <span className="font-medium text-[#172B34]">{count}</span>
-                    </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#eef2f5]">
-                      <div
-                        className="h-full rounded-full bg-[#102F39]"
-                        style={{ width: `${pct}%` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Activity History */}
-      <div className="rounded-2xl border border-[#E1E7EB] bg-white p-5 sm:p-6">
-        <h2 className="mb-3 text-[18px] font-semibold text-[#172B34]">Activity history ({audit.length})</h2>
-        <div className="overflow-x-auto rounded-xl border border-[#E1E7EB]">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-[#E1E7EB] bg-[#F5F7F9] text-[13px] font-semibold text-[#526572]">
-                <th className="px-3.5 py-2.5">Date/time</th>
-                <th className="px-3.5 py-2.5">Activity</th>
-                <th className="px-3.5 py-2.5">Case ID</th>
-                <th className="px-3.5 py-2.5">Details</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E1E7EB] text-[14px]">
-              {pagedAudit.length === 0 ? (
-                <tr>
-                  <td colSpan={4} className="px-3.5 py-6 text-center text-[#526572]">
-                    No activity recorded yet.
-                  </td>
-                </tr>
-              ) : (
-                pagedAudit.map((evItem) => (
-                  <tr key={evItem.id}>
-                    <td className="px-3.5 py-2.5 text-[#526572] tabular-nums">
-                      {new Date(evItem.created_at).toLocaleString()}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-medium text-[#172B34]">
-                      {EVENT_LABELS[evItem.event_type] || 'System event'}
-                    </td>
-                    <td className="px-3.5 py-2.5 font-medium text-[#172B34] tabular-nums">
-                      {evItem.case_code ?? '—'}
-                    </td>
-                    <td className="px-3.5 py-2.5 text-[#526572]">{formatAuditDetails(evItem)}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        {audit.length > AUDIT_PAGE_SIZE && (
-          <div className="mt-3 flex items-center justify-between text-[13px] text-[#526572]">
-            <span className="tabular-nums">
-              Page {safeAuditPage} of {totalAuditPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={safeAuditPage <= 1}
-                onClick={() => setAuditPage(safeAuditPage - 1)}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-2.5 text-[13px] font-medium text-[#172B34] disabled:opacity-40"
-              >
-                <ChevronLeft className="h-4 w-4" /> Previous
-              </button>
-              <button
-                type="button"
-                disabled={safeAuditPage >= totalAuditPages}
-                onClick={() => setAuditPage(safeAuditPage + 1)}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E1E7EB] bg-white px-2.5 text-[13px] font-medium text-[#172B34] disabled:opacity-40"
-              >
-                Next <ChevronRight className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        )}
-      </div>
+interface ReliabilityPageProps { status:ModelStatus|null;metrics:ModelMetrics|null;audit:AuditEvent[] }
+const pct=(v:number|null|undefined)=>typeof v==='number'&&Number.isFinite(v)?(v*100).toFixed(1)+'%':'Not available';
+const counts=[['Stable','Consistent'],['Moderate variability','Some variation'],['Unstable','Inconsistent']] as const;
+function auditDetails(e:AuditEvent) {const d=e.details??{};if(e.event_type==='examination_reviewed')return decisionText(String(d.decision_reason??(d.action_type==='manual_override'?'Clinician override':'Suggested review')))+(Array.isArray(d.displaced_case_codes)&&d.displaced_case_codes.length?' · Passed: '+d.displaced_case_codes.join(', '):'');if(e.event_type==='examination_region_updated')return String(d.previous_body_part??'')+' → '+String(d.body_part??'')+' · '+String(d.reason??'');if(e.event_type==='examination_ingested')return 'Scan received · research score '+formatScore(typeof d.pneumothorax_score==='number'?d.pneumothorax_score:null);if(e.event_type==='research_data_cleared')return 'Removed '+String(d.deleted_count??0)+' cases';return typeof d.reason==='string'?d.reason:'Recorded';}
+export function ReliabilityPage({status,metrics,audit}:ReliabilityPageProps) {
+  const [page,setPage]=useState(1),ev=metrics?.evaluation;
+  const pages=Math.max(1,Math.ceil(audit.length/10)),safePage=Math.min(page,pages);
+  const refSize=metrics?.reference_size??status?.reference_size;
+  const count=metrics?.available_count??0;
+  const assessed=counts.reduce((n,[k])=>n+(metrics?.stability_counts?.[k]??0),0);
+  return <div className="space-y-5">
+    <div className="page-heading"><div><h1>AI reliability & performance</h1><p>Understand what the AI has checked, measured and cannot yet establish.</p></div><Badge tone={status?.loaded?'teal':status?'amber':'neutral'}><ShieldCheck size={14}/>{status?status.loaded?'Chest AI ready':'Chest AI unavailable':'Status unavailable'}</Badge></div>
+    <div className="clinic-metrics"><Metric label="Chest scans assessed" value={metrics?.processed_count??'—'} detail={metrics?metrics.available_count+' with AI results':'Waiting for data'} icon={<ScanLine size={16}/>}/><Metric label="Reference images" value={refSize??'—'} detail="Used for image similarity checks" icon={<FileCheck2 size={16}/>}/><Metric label="Unfamiliar image warnings" value={metrics?.distribution_warning_count??'—'} detail="Need human attention" icon={<ShieldCheck size={16}/>}/><Metric label="Average AI processing time" value={metrics?.avg_inference_latency_ms!=null?metrics.avg_inference_latency_ms.toFixed(0)+' ms':'—'} detail="Confirmed chest examinations" icon={<Clock size={16}/>}/></div>
+    <div className="clinic-grid">
+      <section className="clinic-card card-pad space-y-4"><div className="flex justify-between items-center gap-2"><h2 className="clinic-section-title">Model evaluation</h2><Badge tone={ev?'blue':'amber'}>{ev?ev.exploratory?'Exploratory results':'Report available':'Pending evaluation'}</Badge></div>
+      {ev?<><div className="clinic-notice">Report covers {ev.sample_count} labelled images. These are research results; independent validation and clinical utility are not established by this report.</div><div className="grid grid-cols-1 sm:grid-cols-2 gap-3">{[
+        ['Detection rate (sensitivity)',pct(ev.sensitivity),'Of labelled positives, the share the model detected.'],
+        ['Correct negative rate (specificity)',pct(ev.specificity),'Of labelled negatives, the share the model correctly did not flag.'],
+        ['Combined precision and recall (F1)',formatScore(ev.f1),'A combined measure balancing correct positive flags and detected positives.'],
+        ['Distinguishing ability (AUROC)',formatScore(ev.auroc),'How well scores rank positives above negatives, across thresholds.']
+      ].map(([label,val,desc])=><div className="rounded-lg border border-[#dce5e9] p-4" key={label}><p className="clinic-muted font-medium">{label}</p><div className="text-2xl font-semibold mt-2 tabular-nums">{val}</div><p className="clinic-muted mt-2">{desc}</p></div>)}</div>
+      {ev.confusion_matrix&&<><h3 className="font-semibold">Results by labelled condition</h3><div className="clinic-scroll"><table className="clinic-table"><thead><tr><th>Known label</th><th>Flagged by AI</th><th>Not flagged by AI</th></tr></thead><tbody><tr><td>Positive</td><td>{ev.confusion_matrix.tp} detected</td><td>{ev.confusion_matrix.fn} missed</td></tr><tr><td>Negative</td><td>{ev.confusion_matrix.fp} false flags</td><td>{ev.confusion_matrix.tn} correct</td></tr></tbody></table></div></>}
+      <details className="clinic-details"><summary>Evaluation settings</summary><dl className="clinic-dl"><div><dt>Score threshold</dt><dd>{formatScore(ev.threshold)}</dd></div><div><dt>Median processing time</dt><dd>{ev.median_latency_ms!=null?ev.median_latency_ms+' ms':'—'}</dd></div></dl></details></>:<div className="rounded-lg border border-dashed border-[#c7d9df] p-6 text-center"><FileCheck2 className="mx-auto mb-3 text-[#53747f]" size={32}/><h3 className="font-semibold">Evaluation results are not available yet</h3><p className="clinic-muted mt-2">A completed labelled test report is required before showing detection rate, correct negative rate, F1 or AUROC. No estimated or placeholder results are shown.</p></div>}
+      <div className="clinic-notice"><strong>Score calibration:</strong> No calibration evaluation is provided by the current metrics API. Research model scores must not be interpreted as validated clinical probabilities.</div>
+      </section>
+      <div className="space-y-4"><section className="clinic-card card-pad space-y-3"><h2 className="clinic-section-title">Image and result checks</h2><p className="clinic-muted">Consistency describes how much the AI score changes when the image is adjusted slightly. Similarity compares it with reference images. Neither proves the finding is correct.</p>
+      {metrics? <>{counts.map(([k,l])=>{const n=metrics.stability_counts?.[k]??0;return <div key={k}><div className="flex justify-between gap-2"><span>{l}</span><strong>{n}</strong></div><div className="clinic-progress mt-1"><span style={{width:(count?Math.min(100,100*n/count):0)+'%'}}/></div></div>})}<p className="clinic-muted">{Math.max(0,count-assessed)} result(s) without a recorded consistency category.</p></>:<p className="clinic-muted">No consistency data available.</p>}
+      <div className="clinic-notice">{refSize?refSize+' reference images are configured. Familiarity is not proof of correct interpretation.':'Reference images are unavailable. The similarity check cannot be relied on.'}</div></section>
+      <section className="clinic-card card-pad space-y-3"><h2 className="clinic-section-title">AI availability</h2><div className="flex justify-between gap-2"><span>Primary chest model</span><Badge tone={status?.loaded?'teal':'neutral'}>{status?status.loaded?'Ready':'Unavailable':'Not assessed'}</Badge></div>{status?.secondary_models?.map(m=><div key={m.name} className="flex justify-between items-center gap-2"><span>{modelLabel(m.name)}</span><Badge tone={m.loaded?'teal':'amber'}>{m.loaded?'Ready':'Unavailable'}</Badge></div>)}<details className="clinic-details"><summary>Other body parts</summary><p className="clinic-muted mt-2">A configured checkpoint does not establish clinical validation. Regional AI results do not set priority.</p><div className="grid grid-cols-2 gap-2 mt-3">{status?.regional_models?.map(m=><div key={m.region} className="border rounded-lg border-[#dce5e9] p-2"><strong className="capitalize">{m.region}</strong><p className="clinic-muted">{m.status}</p></div>)}</div></details><details className="clinic-details"><summary>Technical information</summary><dl className="clinic-dl"><div><dt>Model</dt><dd>{status?.model_name??'—'}</dd></div><div><dt>Checkpoint</dt><dd>{status?.checkpoint??'—'}</dd></div><div><dt>Device</dt><dd>{status?.device??'—'}</dd></div><div><dt>Reference version</dt><dd>{metrics?.reference_version??status?.reference_version??'—'}</dd></div><div><dt>Reference distance threshold</dt><dd>{formatScore(metrics?.reference_threshold??status?.reference_threshold)}</dd></div><div><dt>Available devices</dt><dd>{Object.entries(status?.available_devices??{}).filter(([,v])=>v).map(([k])=>k.toUpperCase()).join(', ')||'—'}</dd></div></dl>{status?.load_error&&<p role="alert" className="clinic-notice warn break-words">{status.load_error}</p>}{status?.secondary_models?.map(m=><p key={m.name} className="clinic-muted break-words">{m.name} · {m.checkpoint}{m.error?' · '+m.error:''}</p>)}</details></section></div>
     </div>
-  );
-};
+    <section className="clinic-card overflow-hidden"><div className="card-pad"><h2 className="clinic-section-title">Activity history</h2><p className="clinic-muted">Recorded review, upload and administrative activity.</p></div><div className="clinic-scroll"><table className="clinic-table"><thead><tr><th>Date and time</th><th>Activity</th><th>Case ID</th><th>Details</th></tr></thead><tbody>{audit.slice((safePage-1)*10,safePage*10).map(e=><tr key={e.id}><td>{new Date(e.created_at).toLocaleString()}</td><td>{humanEvent(e.event_type)}</td><td>{e.case_code??'—'}</td><td>{auditDetails(e)}</td></tr>)}</tbody></table></div>{!audit.length&&<p className="clinic-muted text-center p-5">No recorded activity loaded.</p>}<Pager page={safePage} pages={pages} onChange={setPage}/></section>
+  </div>;
+}

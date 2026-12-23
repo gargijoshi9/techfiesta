@@ -42,6 +42,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "VIGIL_WEIGHTS_DIR", tmp_path / "weights")
     monkeypatch.setattr(settings, "VIGIL_UPLOADS_DIR", tmp_path / "uploads")
     monkeypatch.setattr(settings, "VIGIL_HEATMAPS_DIR", tmp_path / "heatmaps")
+    monkeypatch.setattr(settings, "STORAGE_BACKEND", "local")
     monkeypatch.setattr(settings, "VIGIL_BYPASS_CAP", 2)
     monkeypatch.setattr(settings, "VIGIL_WAIT_PROTECTION_SECONDS", 600)
     monkeypatch.setattr(settings, "VIGIL_FLAG_THRESHOLD", .5)
@@ -351,3 +352,34 @@ def test_confirmed_chest_uses_existing_pipeline(client, monkeypatch):
     assert ex["prediction"]["target_finding"] == "Pneumothorax"
     assert len(calls) == 1
     assert client.get("/api/model/metrics").json()["processed_count"] == 1
+
+
+def test_database_media_api(client, monkeypatch, tmp_path):
+    from app.models import StoredMedia
+    from app.utils.storage import save_media
+    from sqlalchemy import select
+
+    monkeypatch.setattr(settings, "STORAGE_BACKEND", "database")
+    raw = _make_png_bytes(seed=456)
+    result = client.post("/api/cases/upload", files={"file": ("fixture.png", raw, "image/png")})
+    assert result.status_code == 200, result.text
+    case_id = result.json()["id"]
+    overlay_fixture = _make_png_bytes(seed=789)
+    with db_module.SessionLocal() as db:
+        ex = db.get(Examination, case_id)
+        assert ex.image_path.startswith("db://")
+        ex.prediction.heatmap_path = save_media(db, case_id, "heatmap", overlay_fixture)
+        ex.prediction.heatmap_status = "available"
+        db.commit()
+    monkeypatch.setattr(settings, "VIGIL_UPLOADS_DIR", tmp_path / "other_laptop_uploads")
+    monkeypatch.setattr(settings, "VIGIL_HEATMAPS_DIR", tmp_path / "other_laptop_heatmaps")
+    image = client.get(f"/api/cases/{case_id}/image")
+    assert image.content == raw and image.status_code == 200
+    assert "no-store" in image.headers["cache-control"]
+    overlay = client.get(f"/api/cases/{case_id}/heatmap")
+    assert overlay.status_code == 200 and overlay.content == overlay_fixture
+    assert client.get("/api/health").json()["storage_backend"] == "database"
+    assert client.delete(f"/api/cases/{case_id}").status_code == 200
+    assert client.get(f"/api/cases/{case_id}/image").status_code == 404
+    with db_module.SessionLocal() as db:
+        assert db.scalars(select(StoredMedia)).all() == []

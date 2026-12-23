@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, LargeBinary, CheckConstraint
 from sqlalchemy.orm import relationship
 
 from ..db.database import Base
@@ -121,3 +121,22 @@ class ModelMetadata(Base):
     load_error = Column(Text, nullable=True)
     pathologies = Column(JSON, default=list, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+
+class StoredMedia(Base):
+    """Binary research media, not loaded by normal examination queries."""
+    __tablename__ = "stored_media"
+    __table_args__ = (
+        CheckConstraint("kind IN ('image', 'heatmap')", name="ck_stored_media_kind"),
+        CheckConstraint("byte_count > 0", name="ck_stored_media_size"),
+    )
+
+    id = Column(String(32), primary_key=True)
+    examination_id = Column(Integer, ForeignKey("examinations.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(16), nullable=False)
+    content_type = Column(String(32), nullable=False)
+    sha256 = Column(String(64), nullable=False)
+    byte_count = Column(Integer, nullable=False)
+    data = Column(LargeBinary, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)

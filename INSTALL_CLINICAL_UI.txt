@@ -1,0 +1,36 @@
+VIGIL — Clinical UI refinement
+Base: gargijoshi9/techfiesta commit 110a645f4c36369c645f4206118ef5fec7629dbe
+
+Stop the servers. Back up or commit local changes, then extract this ZIP into the techfiesta root preserving paths. Replace the following existing files only:
+
+frontend/src/App.tsx
+frontend/src/index.css
+frontend/src/components/layout/Header.tsx
+frontend/src/components/ClinicalPriorityPanel.tsx
+frontend/src/components/AnatomyPanel.tsx
+frontend/src/pages/WorklistPage.tsx
+frontend/src/pages/StudioPage.tsx
+frontend/src/pages/SimulatorPage.tsx
+frontend/src/pages/TimedSimulation.tsx
+frontend/src/pages/ReliabilityPage.tsx
+frontend/src/types/vigil.ts
+docs/development/STATUS.md
+
+Add these new files (create directories if needed):
+frontend/src/components/ui/ClinicalUI.tsx
+frontend/src/utils/clinicalLanguage.ts
+frontend/tests/clinical_ui_render.test.tsx
+docs/guides/CLINICAL_UI_PHASE.md
+
+INSTALL_CLINICAL_UI.txt is an instruction file; no need to keep it in Git.
+If your local files have newer teammate edits, merge rather than overwrite.
+There are no changes to backend, dependencies, database, datasets, or model files.
+
+Open PowerShell in techfiesta:
+cd frontend
+npm install
+npm run build
+cd ..
+.\scripts\run_dev.ps1
+Wait until backend startup is complete, then visit http://127.0.0.1:5173.
+Follow docs/guides/CLINICAL_UI_PHASE.md for manual verification.

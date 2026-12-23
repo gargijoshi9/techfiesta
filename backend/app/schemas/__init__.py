@@ -203,5 +203,9 @@ class ModelStatusOut(BaseModel):
 class HealthOut(BaseModel):
     status: str
     database: str
+    database_dialect: str
+    storage_backend: str
+    shared_images: bool
     model_loaded: bool
     device: str
+

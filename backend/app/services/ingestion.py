@@ -7,7 +7,7 @@ from ..core.config import settings
 from ..models import AuditEvent, Examination, ModelPrediction
 from ..schemas import ExaminationOut, ModelPredictionOut
 from ..utils.image_validation import ImageValidationError, validate_and_decode_image
-from ..utils.storage import save_heatmap_image, save_upload_image
+from ..utils.storage import cleanup_local_media, save_heatmap_image, save_media, storage_mode, DB_PREFIX, StorageError, read_media
 from ..ml.distribution_shift import check_distribution_shift
 from ..ml.gradcam import generate_gradcam_overlay
 from ..ml.inference import model_service
@@ -100,7 +100,7 @@ def ingest_radiograph_bytes(
 ) -> tuple[Examination, bool]:
     """
     Validate, store, run real TorchXRayVision inference, Grad-CAM, TTA uncertainty,
-    and distribution shift check, then persist to SQLite.
+    and distribution shift check, then persist to the configured database.
     Returns (Examination, created_new).
     """
     if body_part not in BODY_PARTS:
@@ -109,13 +109,16 @@ def ingest_radiograph_bytes(
 
     existing = db.query(Examination).filter(Examination.image_hash == validated.image_hash).first()
     if existing is not None:
+        if storage_mode(db.get_bind().dialect.name) == "database":
+            if not existing.image_path.startswith(DB_PREFIX):
+                raise StorageError("This examination already exists but its image requires shared storage migration.")
+            read_media(db, existing.id, existing.image_path, "image",
+                       expected_hash=existing.image_hash, expected_format=existing.image_format)
         return existing, False
-
-    saved_path = save_upload_image(validated.image_hash, validated.image_format, raw_bytes)
 
     exam = Examination(
         image_hash=validated.image_hash,
-        image_path=str(saved_path),
+        image_path="pending",
         original_filename=Path(filename).name[:250],
         image_format=validated.image_format,
         width=validated.width,
@@ -132,25 +135,41 @@ def ingest_radiograph_bytes(
         manual_priority=False,
         needs_manual_review=False,
     )
-    db.add(exam)
-    db.flush()
-    exam.case_code = f"EX-{exam.id:04d}"
-
-    pred = analyze_region(exam, validated, run_tta, run_gradcam)
-    db.add(pred)
-    db.add(AuditEvent(event_type="examination_ingested", examination_id=exam.id,
-                      case_code=exam.case_code, details={
-        "source_type": source_type, "dataset_name": dataset_name, "body_part": body_part,
-        "inference_status": pred.status, "pneumothorax_score": pred.pneumothorax_score,
-        "heatmap_status": pred.heatmap_status, "shift_status": pred.shift_status,
-        "model_comparison_review_reasons": (pred.model_evidence or {}).get("review_reasons", []),
-    }))
+    dialect = db.get_bind().dialect.name
+    image_ref = None
+    pred = None
+    try:
+        db.add(exam)
+        db.flush()
+        exam.case_code = f"EX-{exam.id:04d}"
+        image_ref = save_media(db, exam.id, "image", raw_bytes,
+                               expected_hash=validated.image_hash,
+                               expected_format=validated.image_format)
+        exam.image_path = image_ref
+        pred = analyze_region(db, exam, validated, run_tta, run_gradcam)
+        db.add(pred)
+        db.add(AuditEvent(event_type="examination_ingested", examination_id=exam.id,
+                          case_code=exam.case_code, details={
+            "source_type": source_type, "dataset_name": dataset_name, "body_part": body_part,
+            "inference_status": pred.status, "pneumothorax_score": pred.pneumothorax_score,
+            "heatmap_status": pred.heatmap_status, "shift_status": pred.shift_status,
+            "model_comparison_review_reasons": (pred.model_evidence or {}).get("review_reasons", []),
+        }))
+        db.flush()
+    except Exception:
+        db.rollback()
+        cleanup_local_media(image_ref, "image", dialect)
+        if pred is not None:
+            cleanup_local_media(pred.heatmap_path, "heatmap", dialect)
+        raise
+    # Keep local files if commit outcome is ambiguous; never delete a potentially
+    # committed image. Database mode is fully transactional.
     db.commit()
     db.refresh(exam)
     return exam, True
 
 
-def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
+def analyze_region(db, exam, validated, run_tta=True, run_gradcam=True):
     if not chest_route(exam.body_part, exam.region_source):
         exam.needs_manual_review = True
         part = exam.body_part
@@ -177,6 +196,7 @@ def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
 
     heatmap_path_str: Optional[str] = None
     heatmap_status = "unavailable"
+    overlay = None
     tta_mean = None
     tta_std = None
     tta_passes = None
@@ -186,9 +206,6 @@ def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
         if run_gradcam:
             overlay, hm_status = generate_gradcam_overlay(model_service, validated.pil_image, prep, "Pneumothorax")
             heatmap_status = hm_status
-            if overlay is not None and hm_status == "available":
-                hm_path = save_heatmap_image(f"{exam.case_code}-r{exam.region_version}", exam.image_hash, overlay)
-                heatmap_path_str = str(hm_path)
         if run_tta:
             tta = estimate_uncertainty_tta(model_service, prep, "Pneumothorax")
             tta_mean = tta.tta_mean_score
@@ -204,6 +221,11 @@ def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
             or stability_label in (None, "Unstable", "Unavailable")
             or shift.status != "Within reference"):
         exam.needs_manual_review = True
+
+    if overlay is not None and heatmap_status == "available":
+        heatmap_path_str = save_heatmap_image(db, exam.id, overlay)
+    elif heatmap_status == "available":
+        heatmap_status = "unavailable"
 
     pred = ModelPrediction(
         examination_id=exam.id,
@@ -231,3 +253,4 @@ def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
         reference_version=shift.reference_version,
     )
     return pred
+

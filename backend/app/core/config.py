@@ -38,8 +38,9 @@ class Settings(BaseSettings):
     DIRECT_DATABASE_URL: str | None = None
     VIGIL_DB_URL: str | None = None
 
-    # Storage backend preparation ("local" | "s3")
-    STORAGE_BACKEND: str = "local"
+    # auto: PostgreSQL -> database, SQLite -> local; no silent fallback
+    STORAGE_BACKEND: str = "auto"
+    VIGIL_MAX_HEATMAP_BYTES: int = Field(default=25 * 1024 * 1024, gt=0)
     S3_BUCKET: str | None = None
     S3_REGION: str | None = None
     S3_PREFIX: str = "vigil/"
@@ -100,3 +101,4 @@ class Settings(BaseSettings):
 
 settings = Settings()
 settings.ensure_runtime_dirs()
+

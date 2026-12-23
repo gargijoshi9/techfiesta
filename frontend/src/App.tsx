@@ -115,10 +115,10 @@ export function App() {
     setError(null);
     try {
       const res = await api.uploadBatch(files, bodyPart);
+      await loadAll();
       if (res.errors.length > 0) {
         setError(`Batch uploaded ${res.uploaded} file(s) with ${res.errors.length} error(s).`);
       }
-      await loadAll();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Batch upload failed.');
     } finally {
@@ -204,7 +204,7 @@ export function App() {
   };
 
   const handleDeleteCase = async (id: number) => {
-    if (!window.confirm('Remove this examination from the local database?')) return;
+    if (!window.confirm('Remove this examination from the configured database?')) return;
     setBusyAction('delete');
     setError(null);
     try {
@@ -218,7 +218,7 @@ export function App() {
   };
 
   const handleClearAll = async () => {
-    if (!window.confirm('Remove all uploaded and imported research examinations from the local database?')) return;
+    if (!window.confirm('Remove all uploaded and imported research examinations from the configured database? This may affect teammates using the same database.')) return;
     setBusyAction('clear');
     setError(null);
     try {
@@ -238,10 +238,10 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7F9] text-[#172B34]">
+    <div className="clinic-shell">
       <Header tab={tab} onSelectTab={switchTab} />
 
-      <main className="mx-auto w-[min(92%,1280px)] py-6">
+      <main className="clinic-main">
         {tab === 'worklist' && (
           <WorklistPage
             stats={stats}
@@ -313,8 +313,8 @@ export function App() {
           <ReliabilityPage status={modelStatus} metrics={modelMetrics} audit={audit} />
         )}
 
-        <footer className="mt-8 border-t border-[#E1E7EB] pt-4 text-[13px] text-[#526572]">
-          VIGIL · Research prototype · Radiologist review required
+        <footer className="clinic-footer">
+          VIGIL · Research use only. All examinations require clinician review. Not a diagnostic or emergency alert system.
         </footer>
       </main>
     </div>

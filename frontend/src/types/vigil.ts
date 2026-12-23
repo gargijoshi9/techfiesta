@@ -26,6 +26,7 @@ export interface ModelPrediction {
   shift_status: string;
   shift_distance: number | null;
   shift_reference_size: number;
+  reference_version?: string | null;
   shift_threshold: number | null;
 }
 

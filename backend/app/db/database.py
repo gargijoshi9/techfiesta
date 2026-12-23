@@ -1,4 +1,4 @@
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, inspect, text, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
 from ..core.config import settings
@@ -6,11 +6,16 @@ from ..core.config import settings
 
 def create_app_engine(db_url: str):
     if db_url.startswith("sqlite"):
-        return create_engine(
+        sqlite_engine = create_engine(
             db_url,
             connect_args={"check_same_thread": False},
             future=True,
+            hide_parameters=True,
         )
+        @event.listens_for(sqlite_engine, "connect")
+        def enable_foreign_keys(dbapi_connection, _record):
+            dbapi_connection.execute("PRAGMA foreign_keys=ON")
+        return sqlite_engine
     return create_engine(
         db_url,
         pool_pre_ping=True,
@@ -18,6 +23,7 @@ def create_app_engine(db_url: str):
         max_overflow=10,
         pool_recycle=300,
         future=True,
+        hide_parameters=True,
     )
 
 
@@ -37,9 +43,13 @@ def get_db():
 def ensure_model_evidence_column():
     """Add nullable evidence field to existing databases; preserve previous cases."""
     with engine.begin() as connection:
+        if connection.dialect.name == "sqlite":
+            connection.execute(text("BEGIN IMMEDIATE"))
         columns = {c["name"] for c in inspect(connection).get_columns("model_predictions")}
         if "model_evidence" not in columns:
             connection.execute(text("ALTER TABLE model_predictions ADD COLUMN model_evidence JSON"))
+        if "reference_version" not in columns:
+            connection.execute(text("ALTER TABLE model_predictions ADD COLUMN reference_version VARCHAR(16)"))
         connection.execute(text("""
             UPDATE examinations SET needs_manual_review = TRUE
             WHERE review_status = 'pending' AND NOT EXISTS (
@@ -93,3 +103,4 @@ def ensure_region_columns():
             WHERE review_status='pending'
               AND (body_part != 'chest' OR region_source NOT IN ('operator', 'sample_manifest'))
         """))
+

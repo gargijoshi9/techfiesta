@@ -2,13 +2,14 @@ import json
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
-from fastapi.responses import FileResponse
-from sqlalchemy import text
+from fastapi.responses import Response
+from sqlalchemy import text, delete
 from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.exc import SQLAlchemyError
 
 from ...core.config import settings
 from ...db.database import get_db
-from ...models import AuditEvent, Examination, ModelPrediction
+from ...models import AuditEvent, Examination, ModelPrediction, StoredMedia
 from ...schemas import ExaminationOut, RegionUpdate, OverrideRequest, ReviewRequest, ReviewResultOut
 from ...services.ingestion import ingest_radiograph_bytes, serialize_examination, analyze_region
 from ...services.scheduler import perform_review
@@ -16,7 +17,8 @@ from ...services.clinical_triage import legacy_priority
 from ...utils.image_validation import ImageValidationError, validate_and_decode_image
 from ...ml.region_policy import BodyPart
 from ...ml import regional_models
-from ...utils.storage import remove_file_if_exists
+from ...utils.storage import (read_media, cleanup_local_media, delete_database_media,
+                            StorageError, MediaMissing, MediaInvalid)
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
 
@@ -27,7 +29,7 @@ async def upload_case(
     body_part: BodyPart = Form("unknown"),
     db: Session = Depends(get_db),
 ):
-    raw = await file.read()
+    raw = await file.read(settings.VIGIL_MAX_UPLOAD_BYTES + 1)
     try:
         exam, _ = ingest_radiograph_bytes(
             db=db,
@@ -38,6 +40,12 @@ async def upload_case(
         )
     except ImageValidationError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+    except StorageError as exc:
+        db.rollback()
+        raise HTTPException(503, str(exc)) from exc
+    except SQLAlchemyError as exc:
+        db.rollback()
+        raise HTTPException(503, "Unable to store examination. Check database and media storage configuration.") from exc
     return serialize_examination(exam)
 
 
@@ -50,7 +58,7 @@ async def upload_batch(
     results = []
     errors = []
     for f in files:
-        raw = await f.read()
+        raw = await f.read(settings.VIGIL_MAX_UPLOAD_BYTES + 1)
         try:
             exam, created = ingest_radiograph_bytes(
                 db=db,
@@ -61,7 +69,11 @@ async def upload_batch(
             )
             results.append({"case_code": exam.case_code, "created": created, "id": exam.id})
         except ImageValidationError as exc:
+            db.rollback()
             errors.append({"filename": f.filename, "status_code": exc.status_code, "detail": exc.detail})
+        except (StorageError, SQLAlchemyError):
+            db.rollback()
+            errors.append({"filename": f.filename, "status_code": 503, "detail": "Unable to store examination."})
     return {"uploaded": len(results), "results": results, "errors": errors}
 
 
@@ -105,7 +117,11 @@ def import_real_samples(db: Session = Depends(get_db)):
             else:
                 skipped_duplicates += 1
         except ImageValidationError as exc:
+            db.rollback()
             errors.append({"file": img_path.name, "detail": exc.detail})
+        except (StorageError, SQLAlchemyError):
+            db.rollback()
+            errors.append({"file": img_path.name, "detail": "Unable to store examination."})
 
     return {
         "imported": imported,
@@ -147,14 +163,31 @@ def get_case(case_id: int, db: Session = Depends(get_db)):
     return serialize_examination(exam)
 
 
-def _stored_image(exam):
+def _read_media(db, exam, ref, kind):
     try:
-        decoded = validate_and_decode_image(Path(exam.image_path).read_bytes())
-    except (OSError, ImageValidationError) as exc:
+        return read_media(db, exam.id, ref, kind,
+                          expected_hash=exam.image_hash if kind == "image" else None,
+                          expected_format=exam.image_format if kind == "image" else "PNG")
+    except MediaMissing as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except MediaInvalid as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except (StorageError, SQLAlchemyError) as exc:
+        raise HTTPException(503, "Media storage is temporarily unavailable.") from exc
+
+
+def _stored_image(db, exam):
+    data, _ = _read_media(db, exam, exam.image_path, "image")
+    try:
+        return validate_and_decode_image(data)
+    except ImageValidationError as exc:
         raise HTTPException(409, "Stored radiograph missing or invalid.") from exc
-    if decoded.image_hash != exam.image_hash:
-        raise HTTPException(409, "Stored radiograph hash mismatch.")
-    return decoded
+
+
+def _media_response(data, content_type):
+    return Response(content=data, media_type=content_type,
+                    headers={"Cache-Control": "private, no-store",
+                             "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/{case_id}/anatomy-suggestion")
@@ -162,7 +195,7 @@ def suggest_anatomy(case_id: int, db: Session = Depends(get_db)):
     exam = db.get(Examination, case_id)
     if exam is None:
         raise HTTPException(404, "Examination not found.")
-    return regional_models.predict(_stored_image(exam).pil_image, "anatomy")
+    return regional_models.predict(_stored_image(db, exam).pil_image, "anatomy")
 
 
 @router.post("/{case_id}/region", response_model=ExaminationOut)
@@ -178,28 +211,41 @@ def update_region(case_id: int, body: RegionUpdate, db: Session = Depends(get_db
         raise HTTPException(409, "Anatomy changed. Refresh and try again.")
     if not body.reason.strip():
         raise HTTPException(422, "Reason required.")
-    validated = _stored_image(exam)
+    validated = _stored_image(db, exam)
     previous_part, previous_source = exam.body_part, exam.region_source
     old_heatmap = exam.prediction.heatmap_path if exam.prediction else None
     exam.body_part = body.body_part
     exam.region_source = "unassigned" if body.body_part == "unknown" else "operator"
     exam.region_version += 1
-    new_pred = analyze_region(exam, validated)
-    if exam.prediction is not None:
-        exam.prediction = None
+    dialect = db.get_bind().dialect.name
+    new_pred = None
+    try:
+        new_pred = analyze_region(db, exam, validated)
+        if exam.prediction is not None:
+            exam.prediction = None
+            db.flush()
+        exam.prediction = new_pred
+        if old_heatmap != new_pred.heatmap_path:
+            delete_database_media(db, exam.id, old_heatmap, "heatmap")
+        db.add(AuditEvent(event_type="examination_region_updated", examination_id=exam.id,
+            case_code=exam.case_code, details={"previous_body_part": previous_part,
+            "previous_source": previous_source, "body_part": exam.body_part,
+            "reason": body.reason.strip(), "version": exam.region_version,
+            "inference_status": new_pred.status}))
         db.flush()
-    exam.prediction = new_pred
-    db.add(AuditEvent(event_type="examination_region_updated", examination_id=exam.id,
-        case_code=exam.case_code, details={"previous_body_part": previous_part,
-        "previous_source": previous_source, "body_part": exam.body_part,
-        "reason": body.reason.strip(), "version": exam.region_version,
-        "inference_status": new_pred.status}))
+    except (StorageError, SQLAlchemyError) as exc:
+        db.rollback()
+        if new_pred is not None:
+            cleanup_local_media(new_pred.heatmap_path, "heatmap", dialect)
+        raise HTTPException(503, "Unable to store updated examination.") from exc
+    except Exception:
+        db.rollback()
+        if new_pred is not None:
+            cleanup_local_media(new_pred.heatmap_path, "heatmap", dialect)
+        raise
     db.commit()
-    if old_heatmap and old_heatmap != new_pred.heatmap_path:
-        try:
-            remove_file_if_exists(old_heatmap)
-        except OSError:
-            pass  # Old file is no longer served; cleanup can be retried manually.
+    if old_heatmap != new_pred.heatmap_path:
+        cleanup_local_media(old_heatmap, "heatmap", dialect)
     db.refresh(exam)
     return serialize_examination(exam)
 
@@ -209,11 +255,8 @@ def get_case_image(case_id: int, db: Session = Depends(get_db)):
     exam = db.query(Examination).filter(Examination.id == case_id).first()
     if exam is None:
         raise HTTPException(status_code=404, detail="Examination not found.")
-    p = Path(exam.image_path)
-    if not p.exists():
-        raise HTTPException(status_code=404, detail="Image file missing on disk.")
-    media = "image/png" if exam.image_format.upper() == "PNG" else "image/jpeg"
-    return FileResponse(p, media_type=media)
+    data, content_type = _read_media(db, exam, exam.image_path, "image")
+    return _media_response(data, content_type)
 
 
 @router.get("/{case_id}/heatmap")
@@ -221,10 +264,8 @@ def get_case_heatmap(case_id: int, db: Session = Depends(get_db)):
     pred = db.query(ModelPrediction).filter(ModelPrediction.examination_id == case_id).first()
     if pred is None or pred.examination.region_source == "legacy_unconfirmed" or pred.heatmap_status != "available" or not pred.heatmap_path:
         raise HTTPException(status_code=404, detail="Grad-CAM heatmap unavailable for this examination.")
-    p = Path(pred.heatmap_path)
-    if not p.exists():
-        raise HTTPException(status_code=404, detail="Heatmap file missing on disk.")
-    return FileResponse(p, media_type="image/png")
+    data, content_type = _read_media(db, pred.examination, pred.heatmap_path, "heatmap")
+    return _media_response(data, content_type)
 
 
 @router.post("/{case_id}/review", response_model=ReviewResultOut)
@@ -287,30 +328,45 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
     return serialize_examination(exam)
 
 
+def _delete_examination(db, exam):
+    paths = (exam.image_path, exam.prediction.heatmap_path if exam.prediction else None)
+    # Explicit removal also works on legacy SQLite engines with FK checks off.
+    db.execute(delete(StoredMedia).where(StoredMedia.examination_id == exam.id))
+    db.delete(exam)
+    return paths
+
+
+def _cleanup_paths(paths, dialect):
+    for image, heatmap in paths:
+        cleanup_local_media(image, "image", dialect)
+        cleanup_local_media(heatmap, "heatmap", dialect)
+
+
 @router.delete("/{case_id}")
 def delete_case(case_id: int, db: Session = Depends(get_db)):
-    exam = db.query(Examination).options(joinedload(Examination.prediction)).filter(Examination.id == case_id).first()
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
+    exam = db.query(Examination).filter(Examination.id == case_id).with_for_update().first()
     if exam is None:
-        raise HTTPException(status_code=404, detail="Examination not found.")
+        raise HTTPException(404, "Examination not found.")
     code = exam.case_code
-    remove_file_if_exists(exam.image_path)
-    if exam.prediction:
-        remove_file_if_exists(exam.prediction.heatmap_path)
-    db.delete(exam)
+    paths = _delete_examination(db, exam)
     db.add(AuditEvent(event_type="examination_deleted", examination_id=case_id, case_code=code, details={}))
     db.commit()
+    _cleanup_paths([paths], dialect)
     return {"deleted": code}
 
 
 @router.delete("")
 def clear_all_cases(db: Session = Depends(get_db)):
-    exams = db.query(Examination).options(joinedload(Examination.prediction)).all()
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
+        db.execute(text("BEGIN IMMEDIATE"))
+    exams = db.query(Examination).order_by(Examination.id).with_for_update().all()
     count = len(exams)
-    for ex in exams:
-        remove_file_if_exists(ex.image_path)
-        if ex.prediction:
-            remove_file_if_exists(ex.prediction.heatmap_path)
-        db.delete(ex)
+    paths = [_delete_examination(db, ex) for ex in exams]
     db.add(AuditEvent(event_type="research_data_cleared", details={"deleted_count": count}))
     db.commit()
+    _cleanup_paths(paths, dialect)
     return {"deleted_count": count}
