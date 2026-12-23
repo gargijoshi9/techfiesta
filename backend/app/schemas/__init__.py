@@ -29,6 +29,7 @@ class ModelPredictionOut(BaseModel):
     shift_distance: Optional[float] = None
     shift_reference_size: int = 0
     shift_threshold: Optional[float] = None
+    reference_version: Optional[str] = None
 
 
 class ExaminationOut(BaseModel):
@@ -192,7 +193,9 @@ class ModelStatusOut(BaseModel):
     regional_models: list[dict[str, str]] = []
     pathologies: list[str]
     load_error: Optional[str] = None
+    reference_version: str = "v2"
     reference_size: int = 0
+    reference_threshold: Optional[float] = None
     flag_threshold: float
     bypass_cap: int
 

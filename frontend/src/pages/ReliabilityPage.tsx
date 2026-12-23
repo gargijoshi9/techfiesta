@@ -114,11 +114,33 @@ export const ReliabilityPage: React.FC<ReliabilityPageProps> = ({ status, metric
             </div>
             <div className="flex justify-between py-2.5">
               <span className="inline-flex items-center gap-1.5 text-[#526572]">
+                Active reference version
+                <InfoTooltip text="Configured reference embedding set used for new examinations." />
+              </span>
+              <span className="font-medium text-[#172B34]">
+                {metrics?.reference_version ?? status?.reference_version ?? '—'}
+              </span>
+            </div>
+            <div className="flex justify-between py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[#526572]">
                 Reference images
                 <InfoTooltip text="Compares the image with the reference dataset." />
               </span>
               <span className="font-medium text-[#172B34] tabular-nums">
                 {metrics?.reference_size ?? 0}
+              </span>
+            </div>
+            <div className="flex justify-between py-2.5">
+              <span className="inline-flex items-center gap-1.5 text-[#526572]">
+                Distribution threshold
+                <InfoTooltip text="95th-percentile leave-one-out cosine distance threshold of the active reference set." />
+              </span>
+              <span className="font-medium text-[#172B34] tabular-nums">
+                {metrics?.reference_threshold !== null && metrics?.reference_threshold !== undefined
+                  ? metrics.reference_threshold.toFixed(4)
+                  : status?.reference_threshold !== null && status?.reference_threshold !== undefined
+                  ? status.reference_threshold.toFixed(4)
+                  : '—'}
               </span>
             </div>
             <div className="flex justify-between py-2.5">

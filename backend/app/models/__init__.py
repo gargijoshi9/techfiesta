@@ -78,6 +78,7 @@ class ModelPrediction(Base):
     shift_distance = Column(Float, nullable=True)
     shift_reference_size = Column(Integer, default=0, nullable=False)
     shift_threshold = Column(Float, nullable=True)
+    reference_version = Column(String(16), nullable=True)
 
     created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
     examination = relationship("Examination", back_populates="prediction")

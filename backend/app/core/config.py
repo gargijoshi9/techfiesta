@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     S3_REGION: str | None = None
     S3_PREFIX: str = "vigil/"
 
+    # Reference dataset version ("v1" | "v2")
+    REFERENCE_VERSION: str = "v2"
+
     VIGIL_WEIGHTS_DIR: Path = REPO_ROOT / "data" / "weights"
     VIGIL_UPLOADS_DIR: Path = REPO_ROOT / "data" / "uploads"
     VIGIL_HEATMAPS_DIR: Path = REPO_ROOT / "data" / "heatmaps"

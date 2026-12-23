@@ -47,6 +47,7 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
             shift_distance=p.shift_distance,
             shift_reference_size=p.shift_reference_size,
             shift_threshold=p.shift_threshold,
+            reference_version=p.reference_version or ("v1" if p.shift_reference_size == 8 else None),
         )
 
     return ExaminationOut(
@@ -227,5 +228,6 @@ def analyze_region(exam, validated, run_tta=True, run_gradcam=True):
         shift_distance=shift.distance,
         shift_reference_size=shift.reference_size,
         shift_threshold=shift.threshold,
+        reference_version=shift.reference_version,
     )
     return pred

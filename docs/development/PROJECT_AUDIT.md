@@ -10,6 +10,8 @@
 
 VIGIL is a working end-to-end research prototype combining a FastAPI + SQLite backend, a pretrained TorchXRayVision DenseNet121 inference pipeline running on Apple Silicon (`mps`), coordinate-aligned Grad-CAM attribution, intensity-only Test-Time Augmentation (TTA), a k-NN cosine-distance unfamiliarity monitor, a deterministic bounded-displacement scheduler, and a React + TypeScript + Tailwind workstation.
 
+*(Updated 2026-12-23 Phase 1 ML Audit: see `docs/technical/MODEL_AGREEMENT_AUDIT.md` and `docs/technical/REFERENCE_DATASET_REPORT.md` for `densenet121-res224-chex` vs `resnet50-res512-all` `op_norm` root-cause analysis and the 100-image `reference_v2` dataset.)*
+
 ### Completion Checklist & Calculation
 Completion percentages are calculated strictly from verifiable checklist items below (no guesswork):
 

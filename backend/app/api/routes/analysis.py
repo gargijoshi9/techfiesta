@@ -7,27 +7,15 @@ from ...db.database import get_db
 from ...models import ModelPrediction, Examination
 from ...ml.regional_models import statuses
 from ...schemas import ModelStatusOut
-from ...ml.distribution_shift import _reference_file
+from ...ml.distribution_shift import get_reference_info
 from ...ml.inference import model_service
 
 router = APIRouter(prefix="/api/model", tags=["model"])
 
 
-def _get_reference_size() -> int:
-    ref = _reference_file()
-    if not ref.exists():
-        return 0
-    try:
-        import numpy as np
-
-        data = np.load(ref)
-        return int(data["embeddings"].shape[0])
-    except Exception:
-        return 0
-
-
 @router.get("/status", response_model=ModelStatusOut)
 def get_model_status():
+    ref_info = get_reference_info()
     return ModelStatusOut(
         loaded=model_service.loaded,
         model_name=model_service.weights_name,
@@ -40,7 +28,9 @@ def get_model_status():
         regional_models=statuses(),
         pathologies=model_service.pathologies,
         load_error=model_service.load_error,
-        reference_size=_get_reference_size(),
+        reference_version=ref_info["version"],
+        reference_size=ref_info["size"],
+        reference_threshold=ref_info["threshold"],
         flag_threshold=settings.VIGIL_FLAG_THRESHOLD,
         bypass_cap=settings.VIGIL_BYPASS_CAP,
     )
@@ -70,6 +60,7 @@ def get_model_metrics(db: Session = Depends(get_db)):
         except Exception:
             eval_report = None
 
+    ref_info = get_reference_info()
     return {
         "model_name": model_service.weights_name,
         "checkpoint": model_service.model_version,
@@ -78,7 +69,9 @@ def get_model_metrics(db: Session = Depends(get_db)):
         "processed_count": len(preds),
         "available_count": len(avail),
         "avg_inference_latency_ms": avg_lat,
-        "reference_size": _get_reference_size(),
+        "reference_version": ref_info["version"],
+        "reference_size": ref_info["size"],
+        "reference_threshold": ref_info["threshold"],
         "distribution_warning_count": dist_warnings,
         "stability_counts": stability_counts,
         "evaluation": eval_report,

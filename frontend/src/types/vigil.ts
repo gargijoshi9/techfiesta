@@ -142,7 +142,9 @@ export interface ModelStatus {
   secondary_models?: { name: string; checkpoint: string; device: string; loaded: boolean; error: string | null }[];
   pathologies: string[];
   load_error: string | null;
+  reference_version?: string;
   reference_size: number;
+  reference_threshold?: number | null;
   flag_threshold: number;
   bypass_cap: number;
 }
@@ -155,7 +157,9 @@ export interface ModelMetrics {
   processed_count: number;
   available_count: number;
   avg_inference_latency_ms: number | null;
+  reference_version?: string;
   reference_size: number;
+  reference_threshold?: number | null;
   distribution_warning_count: number;
   stability_counts: Record<string, number>;
   evaluation: {

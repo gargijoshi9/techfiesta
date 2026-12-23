@@ -23,5 +23,12 @@ VIGIL uses **real, publicly available, de-identified frontal chest radiographs**
 - `sha256` hash (used for deduplication)
 - `split` (`sample` or `reference`)
 
+## Labelled Pneumothorax Dataset (`data/labelled/`)
+- **738** unique-patient frontal (`PA`/`AP`) NIH ChestX-ray14 radiographs selectively acquired via `backend/scripts/download_labelled_dataset.py`, split by `Patient ID` via `backend/scripts/prepare_labelled_dataset.py`, and validated via `backend/scripts/validate_dataset.py`:
+  - `calibration`: `200` (`38` pos, `162` neg)
+  - `evaluation`: `498` (`94` pos, `404` neg)
+  - `demonstration`: `40` (`8` pos, `32` neg)
+- See `docs/technical/LABELLED_DATASET_REPORT.md` for full provenance, overlap audit, and validation details.
+
 ## Primary Evaluation Dataset Note
 SIIM-ACR Pneumothorax Segmentation (`kaggle.com/competitions/siim-acr-pneumothorax-segmentation/data`) requires Kaggle account authentication. Because no Kaggle credentials (`~/.kaggle/kaggle.json`) were configured in this environment, Kaggle downloads were not attempted and no access restrictions were bypassed. If Kaggle credentials are added later, labelled SIIM-ACR samples can be placed in `data/evaluation/` and evaluated with `backend/scripts/evaluate_model.py`.
