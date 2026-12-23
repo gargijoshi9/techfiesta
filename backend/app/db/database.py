@@ -3,9 +3,25 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 from ..core.config import settings
 
-connect_args = {"check_same_thread": False} if settings.VIGIL_DB_URL.startswith("sqlite") else {}
 
-engine = create_engine(settings.VIGIL_DB_URL, connect_args=connect_args, future=True)
+def create_app_engine(db_url: str):
+    if db_url.startswith("sqlite"):
+        return create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+            future=True,
+        )
+    return create_engine(
+        db_url,
+        pool_pre_ping=True,
+        pool_size=5,
+        max_overflow=10,
+        pool_recycle=300,
+        future=True,
+    )
+
+
+engine = create_app_engine(settings.effective_database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 Base = declarative_base()
 
@@ -24,8 +40,6 @@ def ensure_model_evidence_column():
         columns = {c["name"] for c in inspect(connection).get_columns("model_predictions")}
         if "model_evidence" not in columns:
             connection.execute(text("ALTER TABLE model_predictions ADD COLUMN model_evidence JSON"))
-        # Old pending cases have no agreement evidence. Keep them in the ordinary
-        # review queue; never claim they passed the new model checks.
         connection.execute(text("""
             UPDATE examinations SET needs_manual_review = TRUE
             WHERE review_status = 'pending' AND NOT EXISTS (
@@ -40,8 +54,8 @@ def ensure_clinical_priority_columns():
     columns_to_add = {
         "priority_level": "VARCHAR(16) NOT NULL DEFAULT 'unassigned'",
         "priority_reason": "TEXT",
-        "priority_updated_at": "TIMESTAMP",
-        "emergency_acknowledged_at": "TIMESTAMP",
+        "priority_updated_at": "TIMESTAMP WITH TIME ZONE",
+        "emergency_acknowledged_at": "TIMESTAMP WITH TIME ZONE",
         "priority_version": "INTEGER NOT NULL DEFAULT 0",
     }
     with engine.begin() as connection:
@@ -50,7 +64,8 @@ def ensure_clinical_priority_columns():
         columns = {c["name"] for c in inspect(connection).get_columns("examinations")}
         for name, definition in columns_to_add.items():
             if name not in columns:
-                connection.execute(text(f"ALTER TABLE examinations ADD COLUMN {name} {definition}"))
+                col_def = definition.replace("TIMESTAMP WITH TIME ZONE", "TIMESTAMP") if connection.dialect.name == "sqlite" else definition
+                connection.execute(text(f"ALTER TABLE examinations ADD COLUMN {name} {col_def}"))
         connection.execute(text("""
             UPDATE examinations SET priority_level = 'emergency',
                 priority_reason = COALESCE(priority_reason, 'Migrated clinician emergency flag')

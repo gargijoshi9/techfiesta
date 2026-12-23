@@ -7,12 +7,16 @@ from .clinical_priority import PriorityState, change_priority, acknowledge_emerg
 
 
 def _load_pending(db: Session, case_id: int) -> Examination:
-    # Same write lock as Phase 2 review transactions.
+    # Serialize priority edits: BEGIN IMMEDIATE on SQLite, row-level FOR UPDATE on PostgreSQL.
     if db.in_transaction():
         db.rollback()
-    if db.get_bind().dialect.name == "sqlite":
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
         db.execute(text("BEGIN IMMEDIATE"))
-    exam = db.query(Examination).filter(Examination.id == case_id).first()
+    q = db.query(Examination).filter(Examination.id == case_id)
+    if dialect == "postgresql":
+        q = q.with_for_update()
+    exam = q.first()
     if exam is None:
         db.rollback()
         raise LookupError("Examination not found.")

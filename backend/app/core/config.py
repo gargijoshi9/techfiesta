@@ -1,11 +1,23 @@
+import os
 from pathlib import Path
-from pydantic_settings import BaseSettings, SettingsConfigDict
 from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 # backend/app/core/config.py -> parents[3] is the repository root
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_DIR = REPO_ROOT / "backend"
+DEFAULT_SQLITE_URL = f"sqlite:///{(REPO_ROOT / 'data' / 'database' / 'vigil.db').as_posix()}"
+
+
+def normalize_db_url(url: str) -> str:
+    """Convert postgres:// or postgresql:// URLs to SQLAlchemy's psycopg 3 dialect."""
+    trimmed = url.strip()
+    if trimmed.startswith("postgres://"):
+        return "postgresql+psycopg://" + trimmed[len("postgres://"):]
+    if trimmed.startswith("postgresql://"):
+        return "postgresql+psycopg://" + trimmed[len("postgresql://"):]
+    return trimmed
 
 
 class Settings(BaseSettings):
@@ -17,7 +29,21 @@ class Settings(BaseSettings):
 
     VIGIL_ENV: str = "development"
     VIGIL_DATA_DIR: Path = REPO_ROOT / "data"
-    VIGIL_DB_URL: str = f"sqlite:///{(REPO_ROOT / 'data' / 'database' / 'vigil.db').as_posix()}"
+
+    # Database configuration:
+    # - DATABASE_URL: pooled Neon PostgreSQL connection string for app runtime
+    # - DIRECT_DATABASE_URL: direct Neon connection string for Alembic migrations
+    # - VIGIL_DB_URL: explicit local SQLite or test database override
+    DATABASE_URL: str | None = None
+    DIRECT_DATABASE_URL: str | None = None
+    VIGIL_DB_URL: str | None = None
+
+    # Storage backend preparation ("local" | "s3")
+    STORAGE_BACKEND: str = "local"
+    S3_BUCKET: str | None = None
+    S3_REGION: str | None = None
+    S3_PREFIX: str = "vigil/"
+
     VIGIL_WEIGHTS_DIR: Path = REPO_ROOT / "data" / "weights"
     VIGIL_UPLOADS_DIR: Path = REPO_ROOT / "data" / "uploads"
     VIGIL_HEATMAPS_DIR: Path = REPO_ROOT / "data" / "heatmaps"
@@ -32,6 +58,25 @@ class Settings(BaseSettings):
     VIGIL_MAX_IMAGE_PIXELS: int = 25_000_000
     VIGIL_MIN_IMAGE_DIM: int = 64
     VIGIL_CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+
+    @property
+    def effective_database_url(self) -> str:
+        # Explicit environment override (e.g. isolated pytest SQLite DB) takes precedence
+        env_override = os.environ.get("VIGIL_DB_URL") or self.VIGIL_DB_URL
+        if env_override:
+            return normalize_db_url(env_override)
+        if self.DATABASE_URL:
+            return normalize_db_url(self.DATABASE_URL)
+        return DEFAULT_SQLITE_URL
+
+    @property
+    def effective_direct_database_url(self) -> str:
+        env_override = os.environ.get("VIGIL_DB_URL") or self.VIGIL_DB_URL
+        if env_override:
+            return normalize_db_url(env_override)
+        if self.DIRECT_DATABASE_URL:
+            return normalize_db_url(self.DIRECT_DATABASE_URL)
+        return self.effective_database_url
 
     @property
     def cors_origins_list(self) -> list[str]:

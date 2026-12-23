@@ -94,14 +94,16 @@ def preview_order(pending: list[Examination], now: datetime) -> list[tuple[Exami
     return output
 
 
-def get_ordered_pending(db: Session) -> list[Examination]:
-    return (
+def get_ordered_pending(db: Session, for_update: bool = False) -> list[Examination]:
+    q = (
         db.query(Examination)
         .options(joinedload(Examination.prediction))
         .filter(Examination.review_status == "pending")
         .order_by(Examination.upload_timestamp.asc(), Examination.id.asc())
-        .all()
     )
+    if for_update and db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update(of=Examination)
+    return q.all()
 
 
 def perform_review(
@@ -115,13 +117,13 @@ def perform_review(
     increment bypass_count on earlier pending examinations overtaken by this selection.
     If `action_type == 'manual_override'`, do not increment bypass_count on others.
     """
-    # All review requests serialize on SQLite before reading pending state.
-    # Callers must not pass uncommitted edits; override route commits priority first.
+    # Serialize review transactions: BEGIN IMMEDIATE on SQLite, FOR UPDATE row locks on PostgreSQL
     if db.in_transaction():
         db.rollback()
-    if db.get_bind().dialect.name == "sqlite":
+    dialect = db.get_bind().dialect.name
+    if dialect == "sqlite":
         db.execute(text("BEGIN IMMEDIATE"))
-    pending = get_ordered_pending(db)
+    pending = get_ordered_pending(db, for_update=(dialect == "postgresql"))
     target_idx = next((i for i, ex in enumerate(pending) if ex.id == target_id), -1)
     if target_idx < 0:
         existing = db.query(Examination).filter(Examination.id == target_id).first()

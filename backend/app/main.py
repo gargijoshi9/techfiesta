@@ -1,20 +1,34 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
 
 from .api.routes import analysis, cases, dashboard, health, queue, triage
 from .core.config import settings
-from .db.database import Base, SessionLocal, engine, ensure_model_evidence_column, ensure_clinical_priority_columns, ensure_region_columns
+from .db.database import (
+    Base,
+    SessionLocal,
+    engine,
+    ensure_clinical_priority_columns,
+    ensure_model_evidence_column,
+    ensure_region_columns,
+)
 from .models import ModelMetadata
 from .ml.inference import model_service
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    Base.metadata.create_all(bind=engine)
-    ensure_model_evidence_column()
-    ensure_clinical_priority_columns()
-    ensure_region_columns()
+    if engine.dialect.name == "sqlite":
+        Base.metadata.create_all(bind=engine)
+        ensure_model_evidence_column()
+        ensure_clinical_priority_columns()
+        ensure_region_columns()
+    else:
+        # Production PostgreSQL (Neon): verify connectivity explicitly; schema is managed via Alembic.
+        # Never fall back silently to SQLite if the configured Neon database is unreachable.
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
     model_service.load()
     db = SessionLocal()
     try:
@@ -28,6 +42,9 @@ async def lifespan(_app: FastAPI):
         )
         db.add(meta)
         db.commit()
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()
     yield

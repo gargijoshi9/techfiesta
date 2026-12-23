@@ -2,7 +2,7 @@
   "samples": [
     {
       "filename": "xrv_00000001_000.png",
-      "local_path": "data\\samples\\xrv_00000001_000.png",
+      "local_path": "data/samples/xrv_00000001_000.png",
       "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/00000001_000.png",
       "dataset_name": "TorchXRayVision Public Test (NIH ChestX-ray8)",
       "original_id": "00000001_000",
@@ -13,7 +13,7 @@
     },
     {
       "filename": "xrv_00027426_000.png",
-      "local_path": "data\\samples\\xrv_00027426_000.png",
+      "local_path": "data/samples/xrv_00027426_000.png",
       "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/00027426_000.png",
       "dataset_name": "TorchXRayVision Public Test (NIH ChestX-ray8)",
       "original_id": "00027426_000",
@@ -24,7 +24,7 @@
     },
     {
       "filename": "xrv_16747_3_1.jpg",
-      "local_path": "data\\samples\\xrv_16747_3_1.jpg",
+      "local_path": "data/samples/xrv_16747_3_1.jpg",
       "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/16747_3_1.jpg",
       "dataset_name": "TorchXRayVision Public Test",
       "original_id": "16747_3_1",
@@ -35,7 +35,7 @@
     },
     {
       "filename": "xrv_covid_19_pneumonia_58_prior.jpg",
-      "local_path": "data\\samples\\xrv_covid_19_pneumonia_58_prior.jpg",
+      "local_path": "data/samples/xrv_covid_19_pneumonia_58_prior.jpg",
       "source_url": "https://raw.githubusercontent.com/mlmed/torchxrayvision/master/tests/covid-19-pneumonia-58-prior.jpg",
       "dataset_name": "TorchXRayVision Public Test",
       "original_id": "covid-19-pneumonia-58-prior",
@@ -46,7 +46,7 @@
     },
     {
       "filename": "ieee_auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
-      "local_path": "data\\samples\\ieee_auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
+      "local_path": "data/samples/ieee_auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "auntminnie-a-2020_01_28_23_51_6665_2020_01_28_Vietnam_coronavirus.jpeg",
@@ -57,7 +57,7 @@
     },
     {
       "filename": "ieee_nejmc2001573_f1a.jpeg",
-      "local_path": "data\\samples\\ieee_nejmc2001573_f1a.jpeg",
+      "local_path": "data/samples/ieee_nejmc2001573_f1a.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nejmc2001573_f1a.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "nejmc2001573_f1a.jpeg",
@@ -68,7 +68,7 @@
     },
     {
       "filename": "ieee_ARDSSevere.png",
-      "local_path": "data\\samples\\ieee_ARDSSevere.png",
+      "local_path": "data/samples/ieee_ARDSSevere.png",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ARDSSevere.png",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "ARDSSevere.png",
@@ -79,7 +79,7 @@
     },
     {
       "filename": "ieee_lancet-case2a.jpg",
-      "local_path": "data\\samples\\ieee_lancet-case2a.jpg",
+      "local_path": "data/samples/ieee_lancet-case2a.jpg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/lancet-case2a.jpg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "lancet-case2a.jpg",
@@ -90,7 +90,7 @@
     },
     {
       "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
-      "local_path": "data\\samples\\ieee_SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "SARS-10.1148rg.242035193-g04mr34g0-Fig8a-day0.jpeg",
@@ -101,7 +101,7 @@
     },
     {
       "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
-      "local_path": "data\\samples\\ieee_SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "SARS-10.1148rg.242035193-g04mr34g04a-Fig4a-day7.jpeg",
@@ -112,7 +112,7 @@
     },
     {
       "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
-      "local_path": "data\\samples\\ieee_SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "SARS-10.1148rg.242035193-g04mr34g05x-Fig5-day9.jpeg",
@@ -123,7 +123,7 @@
     },
     {
       "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
-      "local_path": "data\\samples\\ieee_SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "SARS-10.1148rg.242035193-g04mr34g07a-Fig7a-day5.jpeg",
@@ -134,7 +134,7 @@
     },
     {
       "filename": "ieee_SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
-      "local_path": "data\\samples\\ieee_SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
+      "local_path": "data/samples/ieee_SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "SARS-10.1148rg.242035193-g04mr34g09a-Fig9a-day17.jpeg",
@@ -145,7 +145,7 @@
     },
     {
       "filename": "ieee_1-s2.0-S0140673620303706-fx1_lrg.jpg",
-      "local_path": "data\\samples\\ieee_1-s2.0-S0140673620303706-fx1_lrg.jpg",
+      "local_path": "data/samples/ieee_1-s2.0-S0140673620303706-fx1_lrg.jpg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/1-s2.0-S0140673620303706-fx1_lrg.jpg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "1-s2.0-S0140673620303706-fx1_lrg.jpg",
@@ -156,7 +156,7 @@
     },
     {
       "filename": "ref_ieee_nCoV-radiol.2020200269.fig1-day7.jpeg",
-      "local_path": "data\\reference\\ref_ieee_nCoV-radiol.2020200269.fig1-day7.jpeg",
+      "local_path": "data/reference/ref_ieee_nCoV-radiol.2020200269.fig1-day7.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nCoV-radiol.2020200269.fig1-day7.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "nCoV-radiol.2020200269.fig1-day7.jpeg",
@@ -167,7 +167,7 @@
     },
     {
       "filename": "ref_ieee_nejmoa2001191_f1-PA.jpeg",
-      "local_path": "data\\reference\\ref_ieee_nejmoa2001191_f1-PA.jpeg",
+      "local_path": "data/reference/ref_ieee_nejmoa2001191_f1-PA.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/nejmoa2001191_f1-PA.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "nejmoa2001191_f1-PA.jpeg",
@@ -178,7 +178,7 @@
     },
     {
       "filename": "ref_ieee_ryct.2020200034.fig2.jpeg",
-      "local_path": "data\\reference\\ref_ieee_ryct.2020200034.fig2.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200034.fig2.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200034.fig2.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "ryct.2020200034.fig2.jpeg",
@@ -189,7 +189,7 @@
     },
     {
       "filename": "ref_ieee_ryct.2020200034.fig5-day0.jpeg",
-      "local_path": "data\\reference\\ref_ieee_ryct.2020200034.fig5-day0.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200034.fig5-day0.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200034.fig5-day0.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "ryct.2020200034.fig5-day0.jpeg",
@@ -200,7 +200,7 @@
     },
     {
       "filename": "ref_ieee_ryct.2020200028.fig1a.jpeg",
-      "local_path": "data\\reference\\ref_ieee_ryct.2020200028.fig1a.jpeg",
+      "local_path": "data/reference/ref_ieee_ryct.2020200028.fig1a.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/ryct.2020200028.fig1a.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "ryct.2020200028.fig1a.jpeg",
@@ -211,7 +211,7 @@
     },
     {
       "filename": "ref_ieee_jkms-35-e79-g001-l-a.jpg",
-      "local_path": "data\\reference\\ref_ieee_jkms-35-e79-g001-l-a.jpg",
+      "local_path": "data/reference/ref_ieee_jkms-35-e79-g001-l-a.jpg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/jkms-35-e79-g001-l-a.jpg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "jkms-35-e79-g001-l-a.jpg",
@@ -222,7 +222,7 @@
     },
     {
       "filename": "ref_ieee_radiol.2020200490.fig3.jpeg",
-      "local_path": "data\\reference\\ref_ieee_radiol.2020200490.fig3.jpeg",
+      "local_path": "data/reference/ref_ieee_radiol.2020200490.fig3.jpeg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/radiol.2020200490.fig3.jpeg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "radiol.2020200490.fig3.jpeg",
@@ -233,7 +233,7 @@
     },
     {
       "filename": "ref_ieee_1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
-      "local_path": "data\\reference\\ref_ieee_1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
+      "local_path": "data/reference/ref_ieee_1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
       "source_url": "https://raw.githubusercontent.com/ieee8023/covid-chestxray-dataset/master/images/1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
       "dataset_name": "IEEE8023 Public Chest X-Ray Dataset",
       "original_id": "1-s2.0-S0929664620300449-gr2_lrg-a.jpg",
@@ -247,8 +247,8 @@
     "total": 22,
     "sample_count": 14,
     "reference_count": 8,
-    "downloaded_now": 22,
-    "already_present": 0,
+    "downloaded_now": 0,
+    "already_present": 22,
     "failed_count": 0
   },
   "failed": []

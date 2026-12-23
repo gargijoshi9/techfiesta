@@ -24,7 +24,7 @@ Both setup scripts are **idempotent** and preserve existing `.env`, database rec
 1. Create `backend/.venv` and install `backend/requirements.txt`.
 2. Copy `backend/.env.example` to `backend/.env` if missing.
 3. Install `frontend/` packages via `npm ci`.
-4. Initialize SQLite tables in `data/database/vigil.db`.
+4. Run Alembic migrations (`cd backend && .venv/bin/alembic upgrade head`) when using Neon PostgreSQL, or initialize local SQLite tables in `data/database/vigil.db`. See [docs/technical/NEON_SETUP.md](../technical/NEON_SETUP.md) for Neon configuration.
 5. Download the exact 22 public radiographs (`14` sample + `8` reference) from `data/samples/manifest.json` with SHA-256 verification.
 6. Download/verify `densenet121-res224-chex` weights and build `data/reference/reference_embeddings.npz`.
 
