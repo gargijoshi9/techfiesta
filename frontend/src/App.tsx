@@ -5,6 +5,7 @@ import { WorklistPage } from './pages/WorklistPage';
 import { StudioPage } from './pages/StudioPage';
 import { SimulatorPage } from './pages/SimulatorPage';
 import { ReliabilityPage } from './pages/ReliabilityPage';
+import { TimedSimulation } from './pages/TimedSimulation';
 import type {
   AuditEvent,
   BodyPart,
@@ -32,7 +33,6 @@ export function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   // Preserved Worklist state across tab switches
-  const [worklistMode, setWorklistModeState] = useState<'live' | 'research'>('live');
   const [worklistFilter, setWorklistFilter] = useState<'all' | 'pending' | 'reviewed'>('all');
   const [worklistSearch, setWorklistSearch] = useState('');
   const [worklistPage, setWorklistPage] = useState(1);
@@ -154,31 +154,23 @@ export function App() {
       await api.importDemonstration();
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Demonstration import failed.');
+      setError(err instanceof Error ? err.message : 'Demo cases import failed.');
     } finally {
       setBusyAction(null);
     }
   };
 
-  const handleWorklistModeChange = async (mode: 'live' | 'research') => {
-    api.setWorklistMode(mode);
-    setWorklistModeState(mode);
-    setSelectedId(null);
-    setWorklistPage(1);
-    await loadAll();
-  };
-
-  const handleResetResearch = async () => {
-    if (!window.confirm('Reset the isolated Research Worklist session? Shared Neon records will not be affected.')) return;
-    setBusyAction('reset_research');
+  const handleResetDemo = async () => {
+    if (!window.confirm('Remove only the 40-image NIH demonstration cases and their predictions/media? Manually uploaded examinations will be preserved.')) return;
+    setBusyAction('reset_demo');
     setError(null);
     try {
-      await api.resetResearchSession();
+      await api.resetDemoCases();
       setSelectedId(null);
       setWorklistPage(1);
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Research session reset failed.');
+      setError(err instanceof Error ? err.message : 'Demo reset failed.');
     } finally {
       setBusyAction(null);
     }
@@ -255,22 +247,6 @@ export function App() {
     }
   };
 
-  const handleClearAll = async () => {
-    if (!window.confirm('Remove all uploaded and imported research examinations from the configured database? This may affect teammates using the same database.')) return;
-    setBusyAction('clear');
-    setError(null);
-    try {
-      await api.clearAllCases();
-      setSelectedId(null);
-      setWorklistPage(1);
-      await loadAll();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Clear failed.');
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleChangeCap = (newCap: number) => {
     setSimCap(newCap);
   };
@@ -287,14 +263,12 @@ export function App() {
             cases={cases}
             reviews={reviews}
             selectedId={selectedId}
-            worklistMode={worklistMode}
             filterStatus={worklistFilter}
             search={worklistSearch}
             currentPage={worklistPage}
             loading={loading}
             busyAction={busyAction}
             error={error}
-            onWorklistModeChange={handleWorklistModeChange}
             onFilterChange={(v) => {
               setWorklistFilter(v);
               setWorklistPage(1);
@@ -313,13 +287,12 @@ export function App() {
             onUploadBatch={handleUploadBatch}
             onImportSamples={handleImportSamples}
             onImportDemonstration={handleImportDemonstration}
-            onResetResearch={handleResetResearch}
+            onResetDemo={handleResetDemo}
             onReviewSuggested={handleReviewSuggested}
             onOverrideReview={handleOverrideReview}
             onSetPriority={handlePriority}
             onAcknowledge={handleAcknowledge}
             onRefresh={loadAll}
-            onClearAll={handleClearAll}
           />
         )}
         {tab !== 'worklist' && error && <p role="alert" className="mb-4 rounded-lg border border-[#f0bfab] bg-white p-3 text-[#963d16]">{error}</p>}
@@ -353,6 +326,9 @@ export function App() {
         )}
         {tab === 'reliability' && (
           <ReliabilityPage status={modelStatus} metrics={modelMetrics} audit={audit} />
+        )}
+        {tab === 'simulation' && (
+          <TimedSimulation cap={simCap} onChangeCap={handleChangeCap} />
         )}
 
         <footer className="clinic-footer">

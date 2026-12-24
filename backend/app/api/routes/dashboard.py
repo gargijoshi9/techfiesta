@@ -25,14 +25,13 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
     pending = [ex for ex in exams if ex.review_status == "pending"]
     reviewed = [ex for ex in exams if ex.review_status == "reviewed"]
 
-    mode = session_eligibility_mode(db)
-    flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode))
+    flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD))
     now = datetime.now(timezone.utc)
-    protected_pending = sum(1 for ex in pending if protection_reason(ex, now, mode=mode))
+    protected_pending = sum(1 for ex in pending if protection_reason(ex, now))
     manual_pending = sum(
         1
         for ex in pending
-        if examination_eligibility(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode)["manual_review_required"]
+        if examination_eligibility(ex, settings.VIGIL_FLAG_THRESHOLD)["manual_review_required"]
     )
 
     waits = [compute_wait_seconds(ex, now) for ex in pending]

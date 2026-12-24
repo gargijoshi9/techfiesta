@@ -138,11 +138,16 @@ def test_reviewed_cases_excluded_from_displacement_and_reset_scoped():
     from datetime import datetime, timezone
     from sqlalchemy import create_engine
     from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
     from app.db.database import Base
     from app.models import Examination, ModelPrediction
     from app.services.scheduler import perform_review
 
-    eng = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    eng = create_engine(
+        "sqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
     Base.metadata.create_all(bind=eng)
     Session = sessionmaker(bind=eng, autocommit=False, autoflush=False)
     db = Session()
@@ -185,7 +190,59 @@ def test_reviewed_cases_excluded_from_displacement_and_reset_scoped():
     assert ex2.bypass_count == 1
     db.close()
 
-    # Reset Research Session must reject live mode
-    client = TestClient(app)
-    resp_live = client.post("/api/cases/reset-research")
-    assert resp_live.status_code == 400
+    # Reset demo cases must delete ONLY NIH ChestX-ray14 (demonstration) and preserve manual uploads
+    from app.db.database import get_db
+
+    def _override_db():
+        s = Session()
+        try:
+            yield s
+        finally:
+            s.close()
+
+    # Re-open a fresh session with 1 manual upload + 1 demo case
+    s2 = Session()
+    manual_ex = Examination(
+        image_hash="h_manual", image_path="db://10", original_filename="manual.png", image_format="PNG",
+        width=224, height=224, source_type="upload", body_part="chest", region_source="operator",
+        dataset_name=None, review_status="pending", bypass_count=0,
+    )
+    demo_ex = Examination(
+        image_hash="h_demo", image_path="db://11", original_filename="demo.png", image_format="PNG",
+        width=224, height=224, source_type="sample", body_part="chest", region_source="sample_manifest",
+        dataset_name="NIH ChestX-ray14 (demonstration)", review_status="pending", bypass_count=0,
+    )
+    s2.add_all([manual_ex, demo_ex])
+    s2.flush()
+    manual_ex.case_code, demo_ex.case_code = "EX-0100", "EX-0101"
+    s2.commit()
+    s2.close()
+
+    app.dependency_overrides[get_db] = _override_db
+    try:
+        client = TestClient(app)
+        resp_reset = client.post("/api/cases/reset-demo")
+        assert resp_reset.status_code == 200
+        assert resp_reset.json()["deleted_count"] == 1
+        remaining = client.get("/api/cases").json()
+        remaining_codes = {c["case_code"] for c in remaining}
+        assert "EX-0100" in remaining_codes
+        assert "EX-0101" not in remaining_codes
+    finally:
+        app.dependency_overrides.clear()
+
+    # Missing shift_status must never be treated as Within reference
+    res_unavail = evaluate_queue_eligibility(
+        pneumothorax_score=0.5,
+        threshold=0.5,
+        prediction_status="available",
+        region_confirmed_chest=True,
+        shift_status="Unavailable",
+        mode="research_calibrated_pneumo",
+        calibrated_primary=0.40,
+        calibrated_secondary=0.35,
+        calibrated_primary_threshold=0.1217,
+        calibrated_secondary_threshold=0.1299,
+    )
+    assert not res_unavail["ai_promotion_eligible"]
+    assert res_unavail["blocked_reason"] == "Distribution shift evidence unavailable"

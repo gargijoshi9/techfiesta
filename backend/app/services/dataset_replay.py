@@ -82,7 +82,7 @@ def compare_real_dataset_replay(
             prediction_status=r.get("status", "available"),
             region_confirmed_chest=True,
             quality_warnings=[],
-            shift_status="Within reference",
+            shift_status=r.get("shift_status") or "Unavailable",
             model_evidence=model_ev,
             needs_manual_review=bool(model_ev.get("review_reasons")),
             mode=mode,

@@ -29,14 +29,13 @@ def get_queue(db: Session = Depends(get_db)):
     next_entry: Optional[QueueEntryOut] = None
 
     now = datetime.now(timezone.utc)
-    mode = session_eligibility_mode(db)
-    review_sequence = preview_order(pending, now, mode=mode)
+    review_sequence = preview_order(pending, now)
 
     for idx, (ex, reason) in enumerate(review_sequence):
         is_next = idx == 0
         entry = QueueEntryOut(
             position=idx + 1,
-            examination=serialize_examination(ex, now, mode=mode),
+            examination=serialize_examination(ex, now),
             decision_reason=reason,
             is_next_suggested=is_next,
         )

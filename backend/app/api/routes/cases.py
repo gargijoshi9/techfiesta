@@ -47,7 +47,7 @@ async def upload_case(
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(503, "Unable to store examination. Check database and media storage configuration.") from exc
-    return serialize_examination(exam, mode=session_eligibility_mode(db))
+    return serialize_examination(exam)
 
 
 @router.post("/upload-batch")
@@ -133,11 +133,6 @@ def import_real_samples(db: Session = Depends(get_db)):
 
 @router.post("/import-demonstration")
 def import_demonstration_cases(db: Session = Depends(get_db)):
-    if session_eligibility_mode(db) != "research_calibrated_pneumo":
-        raise HTTPException(
-            status_code=400,
-            detail="Demonstration cohort import is only allowed in isolated Research Worklist mode.",
-        )
     labels_csv = settings.VIGIL_DATA_DIR / "labelled" / "demonstration" / "labels.csv"
     if not labels_csv.exists():
         raise HTTPException(
@@ -186,19 +181,39 @@ def import_demonstration_cases(db: Session = Depends(get_db)):
     }
 
 
-@router.post("/reset-research")
-def reset_research_session(db: Session = Depends(get_db)):
-    if session_eligibility_mode(db) != "research_calibrated_pneumo":
-        raise HTTPException(
-            status_code=400,
-            detail="Reset Research Session is strictly scoped to isolated Research Worklist mode.",
+@router.post("/reset-demo")
+def reset_demo_cases(db: Session = Depends(get_db)):
+    """Remove ONLY records belonging to the 40-image NIH demonstration import."""
+    demo_exams = (
+        db.query(Examination)
+        .filter(
+            Examination.dataset_name == "NIH ChestX-ray14 (demonstration)",
+            Examination.source_type == "sample",
         )
-    deleted_count = db.query(Examination).count()
-    db.execute(delete(AuditEvent))
-    db.execute(delete(StoredMedia))
-    db.execute(delete(Examination))
+        .all()
+    )
+    if not demo_exams:
+        return {"reset": True, "deleted_count": 0}
+
+    demo_ids = [ex.id for ex in demo_exams]
+    dialect = db.get_bind().dialect.name
+    media_cleanup = [
+        (ex.image_path, (ex.prediction.heatmap_path if ex.prediction else None))
+        for ex in demo_exams
+    ]
+    from ...models import ReviewHistory
+    db.execute(delete(AuditEvent).where(AuditEvent.examination_id.in_(demo_ids)))
+    db.execute(delete(ReviewHistory).where(ReviewHistory.examination_id.in_(demo_ids)))
+    db.execute(delete(StoredMedia).where(StoredMedia.examination_id.in_(demo_ids)))
+    db.execute(delete(ModelPrediction).where(ModelPrediction.examination_id.in_(demo_ids)))
+    db.execute(delete(Examination).where(Examination.id.in_(demo_ids)))
     db.commit()
-    return {"reset": True, "deleted_count": deleted_count}
+
+    for img_path, hm_path in media_cleanup:
+        cleanup_local_media(img_path, "image", dialect)
+        if hm_path:
+            cleanup_local_media(hm_path, "heatmap", dialect)
+    return {"reset": True, "deleted_count": len(demo_ids)}
 
 
 @router.get("", response_model=list[ExaminationOut])
@@ -218,8 +233,7 @@ def list_cases(
             | (Examination.dataset_name.ilike(term))
         )
     exams = q.order_by(Examination.upload_timestamp.asc(), Examination.id.asc()).all()
-    mode = session_eligibility_mode(db)
-    return [serialize_examination(ex, mode=mode) for ex in exams]
+    return [serialize_examination(ex) for ex in exams]
 
 
 @router.get("/{case_id}", response_model=ExaminationOut)
@@ -232,7 +246,7 @@ def get_case(case_id: int, db: Session = Depends(get_db)):
     )
     if exam is None:
         raise HTTPException(status_code=404, detail="Examination not found.")
-    return serialize_examination(exam, mode=session_eligibility_mode(db))
+    return serialize_examination(exam)
 
 
 def _read_media(db, exam, ref, kind):
@@ -319,7 +333,7 @@ def update_region(case_id: int, body: RegionUpdate, db: Session = Depends(get_db
     if old_heatmap != new_pred.heatmap_path:
         cleanup_local_media(old_heatmap, "heatmap", dialect)
     db.refresh(exam)
-    return serialize_examination(exam, mode=session_eligibility_mode(db))
+    return serialize_examination(exam)
 
 
 @router.get("/{case_id}/image")
@@ -379,7 +393,7 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return serialize_examination(exam, mode=session_eligibility_mode(db))
+        return serialize_examination(exam)
 
     if body.review_now:
         try:
@@ -397,7 +411,7 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    return serialize_examination(exam, mode=session_eligibility_mode(db))
+    return serialize_examination(exam)
 
 
 def _delete_examination(db, exam):

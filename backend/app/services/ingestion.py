@@ -23,16 +23,14 @@ from ..ml import regional_models
 def serialize_examination(
     exam: Examination,
     now: Optional[datetime] = None,
-    mode: str = "live_global",
 ) -> ExaminationOut:
     now = now or datetime.now(timezone.utc)
-    protected = protection_reason(exam, now, mode=mode)
-    elig = examination_eligibility(exam, settings.VIGIL_FLAG_THRESHOLD, mode=mode)
+    protected = protection_reason(exam, now)
+    elig = examination_eligibility(exam, settings.VIGIL_FLAG_THRESHOLD)
     pred_out = None
     if exam.prediction is not None and exam.region_source != "legacy_unconfirmed":
         p = exam.prediction
         cal_info = ((p.model_evidence or {}).get("calibrated") or {})
-        suffix = "?worklist_mode=research" if mode == "research_calibrated_pneumo" else ""
         pred_out = ModelPredictionOut(
             model_name=p.model_name,
             model_version=p.model_version,
@@ -48,7 +46,7 @@ def serialize_examination(
             calibrated=p.calibrated,
             inference_latency_ms=p.inference_latency_ms,
             heatmap_status=p.heatmap_status,
-            heatmap_url=f"/api/cases/{exam.id}/heatmap{suffix}" if p.heatmap_path and p.heatmap_status == "available" else None,
+            heatmap_url=f"/api/cases/{exam.id}/heatmap" if p.heatmap_path and p.heatmap_status == "available" else None,
             tta_mean_score=p.tta_mean_score,
             tta_std_score=p.tta_std_score,
             tta_passes=p.tta_passes,
@@ -91,9 +89,9 @@ def serialize_examination(
         is_protected=protected is not None,
         protection_reason=protected,
         is_flagged=elig["ai_promotion_eligible"],
-        eligibility_mode=mode,
+        eligibility_mode=elig["mode"],
         eligibility_reason=elig["blocked_reason"],
-        image_url=f"/api/cases/{exam.id}/image{'?worklist_mode=research' if mode == 'research_calibrated_pneumo' else ''}",
+        image_url=f"/api/cases/{exam.id}/image",
         prediction=pred_out,
     )
 

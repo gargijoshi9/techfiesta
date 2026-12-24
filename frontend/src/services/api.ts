@@ -12,12 +12,8 @@ import type {
   ReviewHistoryItem,
 } from '../types/vigil';
 
-let currentWorklistMode: 'live' | 'research' = 'live';
-
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const headers = new Headers(init?.headers);
-  headers.set('X-Vigil-Mode', currentWorklistMode);
-  const res = await fetch(url, { ...init, headers });
+  const res = await fetch(url, init);
   if (!res.ok) {
     let msg = `HTTP ${res.status} ${res.statusText}`;
     try {
@@ -32,8 +28,6 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  setWorklistMode: (mode: 'live' | 'research') => { currentWorklistMode = mode; },
-  getWorklistMode: () => currentWorklistMode,
   getStats: () => request<DashboardStats>('/api/dashboard/stats'),
   getQueue: () => request<QueueResponse>('/api/queue'),
   getCases: (status?: string, search?: string) => {
@@ -68,8 +62,8 @@ export const api = {
     request<{ imported: number; skipped_duplicates: number; errors: unknown[] }>('/api/cases/import-demonstration', {
       method: 'POST',
     }),
-  resetResearchSession: () =>
-    request<{ reset: boolean; deleted_count: number }>('/api/cases/reset-research', {
+  resetDemoCases: () =>
+    request<{ reset: boolean; deleted_count: number }>('/api/cases/reset-demo', {
       method: 'POST',
     }),
   reviewCase: (id: number, actionType: 'suggested_review' | 'manual_override' = 'suggested_review') =>

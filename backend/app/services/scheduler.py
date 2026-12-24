@@ -27,26 +27,25 @@ def compute_wait_seconds(exam: Examination, now: Optional[datetime] = None) -> f
     return max(0.0, round((end_dt - start_dt).total_seconds(), 1))
 
 
-def session_eligibility_mode(db: Optional[Session]) -> str:
-    if db is not None and getattr(db, "info", None) and db.info.get("vigil_mode") == "research":
-        return "research_calibrated_pneumo"
-    return "live_global"
+def session_eligibility_mode(_db: Optional[Session] = None) -> Optional[str]:
+    return None
 
 
-def examination_eligibility(exam: Examination, threshold: float, mode: str = "live_global") -> dict:
+def examination_eligibility(exam: Examination, threshold: float, mode: Optional[str] = None) -> dict:
     pred = exam.prediction
     ev = (pred.model_evidence if pred else None) or {}
     cal = ev.get("calibrated") or {}
+    resolved_mode = mode or ("research_calibrated_pneumo" if cal else "live_global")
     return evaluate_queue_eligibility(
         pneumothorax_score=pred.pneumothorax_score if pred else None,
         threshold=threshold,
         prediction_status=pred.status if pred else "unavailable",
         region_confirmed_chest=chest_route(exam.body_part, exam.region_source),
         quality_warnings=exam.quality_warnings,
-        shift_status=pred.shift_status if pred else "Within reference",
+        shift_status=pred.shift_status if pred else "Unavailable",
         model_evidence=pred.model_evidence if pred else None,
         needs_manual_review=bool(exam.needs_manual_review),
-        mode=mode,
+        mode=resolved_mode,
         calibrated_primary=cal.get("primary_score"),
         calibrated_secondary=cal.get("secondary_score"),
         calibrated_primary_threshold=cal.get("primary_threshold"),
@@ -54,11 +53,11 @@ def examination_eligibility(exam: Examination, threshold: float, mode: str = "li
     )
 
 
-def is_flagged(exam: Examination, threshold: float, mode: str = "live_global") -> bool:
+def is_flagged(exam: Examination, threshold: float, mode: Optional[str] = None) -> bool:
     return bool(examination_eligibility(exam, threshold, mode=mode)["ai_promotion_eligible"])
 
 
-def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None, mode: str = "live_global") -> QueueCase:
+def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None, mode: Optional[str] = None) -> QueueCase:
     level = effective_level(exam.priority_level, exam.manual_priority)
     elig = examination_eligibility(exam, threshold, mode=mode)
     return QueueCase(
@@ -69,7 +68,7 @@ def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = No
     )
 
 
-def protection_reason(exam: Examination, now: Optional[datetime] = None, mode: str = "live_global") -> Optional[str]:
+def protection_reason(exam: Examination, now: Optional[datetime] = None, mode: Optional[str] = None) -> Optional[str]:
     if exam.review_status != "pending":
         return None
     return protection(queue_case(exam, settings.VIGIL_FLAG_THRESHOLD, mode=mode),
@@ -90,7 +89,7 @@ def decision_reason(reason: str, item: QueueCase) -> str:
 
 
 def select_next_index(pending: list[Examination], cap: int, threshold: float,
-                      now: Optional[datetime] = None, mode: str = "live_global") -> tuple[int, str]:
+                      now: Optional[datetime] = None, mode: Optional[str] = None) -> tuple[int, str]:
     if not pending:
         return -1, "Queue is empty"
     cases = [queue_case(ex, threshold, mode=mode) for ex in pending]
@@ -99,7 +98,7 @@ def select_next_index(pending: list[Examination], cap: int, threshold: float,
     return idx, decision_reason(reason, cases[idx])
 
 
-def preview_order(pending: list[Examination], now: datetime, mode: str = "live_global") -> list[tuple[Examination, str]]:
+def preview_order(pending: list[Examination], now: datetime, mode: Optional[str] = None) -> list[tuple[Examination, str]]:
     """Replay at a single clock instant; no future arrivals or persisted changes."""
     exams = list(pending)
     cases = [queue_case(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode) for ex in exams]

@@ -15,6 +15,7 @@ from PIL import Image, ImageOps
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.core.config import REPO_ROOT, settings
+from app.ml.distribution_shift import check_distribution_shift
 from app.ml.preprocessing import preprocess_radiograph
 
 
@@ -30,11 +31,11 @@ def _forward_densenet(model, batch_tensor: torch.Tensor):
     with torch.inference_mode():
         feats = model.features(batch_tensor)
         out = torch.nn.functional.relu(feats, inplace=False)
-        out = torch.nn.functional.adaptive_avg_pool2d(out, (1, 1)).view(feats.size(0), -1)
-        logits = model.classifier(out)
+        pooled = torch.nn.functional.adaptive_avg_pool2d(out, (1, 1)).view(feats.size(0), -1)
+        logits = model.classifier(pooled)
         sig = torch.sigmoid(logits)
         final = model(batch_tensor)
-    return logits.cpu().numpy(), sig.cpu().numpy(), final.cpu().numpy()
+    return logits.cpu().numpy(), sig.cpu().numpy(), final.cpu().numpy(), pooled.cpu()
 
 
 def _forward_resnet(model, batch_tensor: torch.Tensor):
@@ -104,7 +105,7 @@ def run_batch(split: str, batch_size: int = 16, force: bool = False) -> Path:
         b512 = torch.cat(t512, dim=0).to(device)
 
         t0 = time.perf_counter()
-        dn_log, dn_sig, dn_fin = _forward_densenet(dn, b224)
+        dn_log, dn_sig, dn_fin, dn_emb = _forward_densenet(dn, b224)
         dn_ms = ((time.perf_counter() - t0) * 1000.0) / len(valid_meta)
 
         t1 = time.perf_counter()
@@ -112,12 +113,15 @@ def run_batch(split: str, batch_size: int = 16, force: bool = False) -> Path:
         rn_ms = ((time.perf_counter() - t1) * 1000.0) / len(valid_meta)
 
         for i, (r, st) in enumerate(valid_meta):
+            shift = check_distribution_shift(dn_emb[i])
             results.append({
                 "image_id": r["image_id"],
                 "patient_id": r["patient_id"],
                 "pneumothorax_binary": int(r["pneumothorax_binary"]),
                 "original_label": r["original_label"],
                 "status": st,
+                "shift_status": shift.status,
+                "shift_distance": shift.distance,
                 "dn_latency_ms": round(dn_ms, 2),
                 "dn_pneumo_logit": round(float(dn_log[i, dn_p_idx]), 6),
                 "dn_pneumo_sigmoid": round(float(dn_sig[i, dn_p_idx]), 6),

@@ -75,7 +75,7 @@ def classify_reliability_gates(
     return {
         "image_quality_issue": bool(quality_warnings),
         "region_ineligible": not region_confirmed_chest,
-        "distribution_unfamiliar": shift_status == "Unfamiliarity warning",
+        "distribution_unfamiliar": shift_status in ("Unfamiliarity warning", "Unavailable"),
         "missing_prediction_evidence": missing_evidence,
         "pneumothorax_disagreement": pneumo_status == "disagreement",
         "other_pathology_disagreement": other_disagree,
@@ -207,7 +207,11 @@ def evaluate_queue_eligibility(
     elif gates["image_quality_issue"]:
         blocked_reason = "Image quality warning"
     elif gates["distribution_unfamiliar"]:
-        blocked_reason = "Distribution unfamiliarity warning"
+        blocked_reason = (
+            "Distribution shift evidence unavailable"
+            if shift_status == "Unavailable"
+            else "Distribution unfamiliarity warning"
+        )
     elif gates["pneumothorax_disagreement"]:
         blocked_reason = "Pneumothorax cross-model disagreement"
     elif mode != "research_calibrated_pneumo" and gates["other_pathology_disagreement"]:

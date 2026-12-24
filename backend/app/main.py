@@ -26,10 +26,18 @@ async def lifespan(_app: FastAPI):
         ensure_clinical_priority_columns()
         ensure_region_columns()
     else:
-        # Production PostgreSQL (Neon): verify connectivity explicitly; schema is managed via Alembic.
-        # Never fall back silently to SQLite if the configured Neon database is unreachable.
+        # Production PostgreSQL (Neon): verify connectivity and schema explicitly; schema is managed via Alembic.
+        # Never fall back silently to SQLite or blindly stamp/recreate tables.
+        from sqlalchemy import inspect as sa_inspect
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
+            tables = set(sa_inspect(conn).get_table_names())
+            missing = {"examinations", "model_predictions", "stored_media"} - tables
+            if missing:
+                raise RuntimeError(
+                    f"Neon database schema is missing required tables ({sorted(missing)}). "
+                    "Run 'cd backend && .venv/bin/alembic upgrade head' before starting the server."
+                )
     validate_storage(engine)
     model_service.load()
     db = SessionLocal()

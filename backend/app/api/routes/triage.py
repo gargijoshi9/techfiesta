@@ -15,7 +15,7 @@ def update_priority(case_id: int, body: PriorityRequest, db: Session = Depends(g
     if not body.reason.strip():
         raise HTTPException(status_code=422, detail="A priority change requires a reason.")
     try:
-        return serialize_examination(set_priority(db, case_id, body.level, body.reason, body.expected_version), mode=session_eligibility_mode(db))
+        return serialize_examination(set_priority(db, case_id, body.level, body.reason, body.expected_version))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -25,7 +25,7 @@ def update_priority(case_id: int, body: PriorityRequest, db: Session = Depends(g
 @router.post("/{case_id}/priority/acknowledge", response_model=ExaminationOut)
 def acknowledge_priority(case_id: int, body: AcknowledgeRequest, db: Session = Depends(get_db)):
     try:
-        return serialize_examination(acknowledge(db, case_id, body.expected_version), mode=session_eligibility_mode(db))
+        return serialize_examination(acknowledge(db, case_id, body.expected_version))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

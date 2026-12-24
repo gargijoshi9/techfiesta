@@ -45,7 +45,11 @@
 .clinic-notice { border:1px solid #d6e5e8; background:#f0f7f8; border-radius:8px; padding:12px 14px; color:#3f5e6a; font-size:13px; }
 .clinic-notice.warn { border-color:#ead4af; background:#fff7e8; color:#805118; }
 .clinic-notice.danger { border-color:#e9bcb6; background:#fff1ef; color:#9b3027; }
-.clinic-grid { display:grid; grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr); gap:20px; align-items:start; }
+.clinic-grid { display:grid; grid-template-columns:minmax(0,65fr) minmax(320px,35fr); gap:20px; align-items:start; }
+.clinic-sticky { position:sticky; top:88px; max-height:calc(100vh - 104px); overflow-y:auto; }
+.pacs-shell { display:flex; flex-direction:column; height:calc(100dvh - 202px); min-height:500px; gap:12px; }
+.pacs-grid { display:grid; grid-template-columns:minmax(0,70fr) minmax(330px,30fr); gap:16px; flex:1; min-height:0; }
+@media(max-width:1060px) { .pacs-shell{height:auto;min-height:0;} .pacs-grid{grid-template-columns:1fr;} }
 .clinic-table { width:100%; border-collapse:collapse; text-align:left; }
 .clinic-table th { background:#f5f8fa; color:#536975; font-size:12px; font-weight:650; padding:12px 14px; white-space:nowrap; }
 .clinic-table td { border-top:1px solid #e2e9ed; padding:12px 14px; vertical-align:middle; }

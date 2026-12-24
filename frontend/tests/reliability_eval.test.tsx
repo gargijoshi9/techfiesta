@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ReliabilityPage } from '../src/pages/ReliabilityPage';
 import { SimulatorPage } from '../src/pages/SimulatorPage';
+import { TimedSimulation } from '../src/pages/TimedSimulation';
 
 describe('ReliabilityPage evaluation integration', () => {
   it('renders populated evaluation metrics, calibration notice, and charts when available', () => {
@@ -50,9 +51,17 @@ describe('ReliabilityPage evaluation integration', () => {
 
     expect(html).toContain('84.0%');
     expect(html).toContain('0.729');
-    expect(html).toContain('Platt scaling');
+    expect(html).toContain('platt_scaling');
     expect(html).toContain('/api/model/evaluation-chart/roc_curve.png');
-    expect(html).toContain('Evaluation charts (1)');
+    expect(html).toContain('Evaluation charts');
+    expect(html).toContain('Model performance');
+  });
+
+  it('renders TimedSimulation Queue simulation configuration', () => {
+    const html = renderToStaticMarkup(<TimedSimulation cap={2} />);
+    expect(html).toContain('Queue simulation');
+    expect(html).toContain('Synthetic data');
+    expect(html).toContain('Run simulation');
   });
 
   it('renders SimulatorPage with real dataset replay tab and detailed comparison columns', () => {
@@ -79,8 +88,8 @@ describe('ReliabilityPage evaluation integration', () => {
       />
     );
 
-    expect(html).toContain('Real dataset replay');
-    expect(html).toContain('Blocked reason / status');
-    expect(html).toContain('Score below threshold (0.100 &lt; 0.500)');
+    expect(html).toContain('Dataset comparison');
+    expect(html).toContain('All examinations (2)');
+    expect(html).toContain('Track case');
   });
 });
