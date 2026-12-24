@@ -63,7 +63,7 @@ techfiesta/
 
 # 2. Run verification suites
 backend/.venv/bin/pytest backend/tests -v
-cd frontend && npm run build
+cd frontend && npm test && npm run build
 node archive/prototype/test.cjs
 ```
 For manual setup and troubleshooting, see [docs/guides/SETUP.md](docs/guides/SETUP.md).
@@ -71,7 +71,7 @@ For manual setup and troubleshooting, see [docs/guides/SETUP.md](docs/guides/SET
 ## Documentation
 - **Setup & Demo**: [Setup Guide](docs/guides/SETUP.md) · [Demo Guide](docs/guides/DEMO_GUIDE.md)
 - **Product & Design**: [PRD](docs/product/PRD.md) · [Design System](docs/product/DESIGN.md) · [Plan](docs/product/PLAN.md)
-- **Technical & ML**: [API Contract](docs/technical/CONTRACT.md) · [Neon Setup](docs/technical/NEON_SETUP.md) · [Model Card](docs/technical/MODEL_CARD.md) · [Dataset Manifest](docs/technical/DATASET.md)
+- **Technical & ML**: [API Contract](docs/technical/CONTRACT.md) · [Neon Setup](docs/technical/NEON_SETUP.md) · [Model Card](docs/technical/MODEL_CARD.md) · [Dataset Manifest](docs/technical/DATASET.md) · [Model Evaluation](docs/technical/evaluation/MODEL_EVALUATION.md)
 - **Development**: [Status](docs/development/STATUS.md) · [Test Results](docs/development/TEST_RESULTS.md)
 
 ## Dataset & Model Attribution

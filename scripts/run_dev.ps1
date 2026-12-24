@@ -18,6 +18,19 @@ try {
         -WorkingDirectory $BackendDir `
         -PassThru -NoNewWindow
 
+    Write-Host "Waiting for backend readiness on http://127.0.0.1:8000/api/health ..."
+    for ($i = 0; $i -lt 60; $i++) {
+        if ($BackendProc.HasExited) {
+            throw "Backend process exited unexpectedly."
+        }
+        try {
+            $resp = Invoke-WebRequest -Uri "http://127.0.0.1:8000/api/health" -UseBasicParsing -TimeoutSec 2
+            if ($resp.StatusCode -eq 200) { break }
+        } catch {
+            Start-Sleep -Seconds 1
+        }
+    }
+
     Write-Host "Starting VIGIL Vite frontend on http://127.0.0.1:5173 ..."
 
     $FrontendProc = Start-Process `

@@ -32,6 +32,7 @@ export function App() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
 
   // Preserved Worklist state across tab switches
+  const [worklistMode, setWorklistModeState] = useState<'live' | 'research'>('live');
   const [worklistFilter, setWorklistFilter] = useState<'all' | 'pending' | 'reviewed'>('all');
   const [worklistSearch, setWorklistSearch] = useState('');
   const [worklistPage, setWorklistPage] = useState(1);
@@ -146,6 +147,43 @@ export function App() {
     }
   };
 
+  const handleImportDemonstration = async () => {
+    setBusyAction('import_demo');
+    setError(null);
+    try {
+      await api.importDemonstration();
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Demonstration import failed.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleWorklistModeChange = async (mode: 'live' | 'research') => {
+    api.setWorklistMode(mode);
+    setWorklistModeState(mode);
+    setSelectedId(null);
+    setWorklistPage(1);
+    await loadAll();
+  };
+
+  const handleResetResearch = async () => {
+    if (!window.confirm('Reset the isolated Research Worklist session? Shared Neon records will not be affected.')) return;
+    setBusyAction('reset_research');
+    setError(null);
+    try {
+      await api.resetResearchSession();
+      setSelectedId(null);
+      setWorklistPage(1);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Research session reset failed.');
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
   const handleReviewSuggested = async (id: number) => {
     setBusyAction('review');
     setError(null);
@@ -249,12 +287,14 @@ export function App() {
             cases={cases}
             reviews={reviews}
             selectedId={selectedId}
+            worklistMode={worklistMode}
             filterStatus={worklistFilter}
             search={worklistSearch}
             currentPage={worklistPage}
             loading={loading}
             busyAction={busyAction}
             error={error}
+            onWorklistModeChange={handleWorklistModeChange}
             onFilterChange={(v) => {
               setWorklistFilter(v);
               setWorklistPage(1);
@@ -272,6 +312,8 @@ export function App() {
             onUploadSingle={handleUploadSingle}
             onUploadBatch={handleUploadBatch}
             onImportSamples={handleImportSamples}
+            onImportDemonstration={handleImportDemonstration}
+            onResetResearch={handleResetResearch}
             onReviewSuggested={handleReviewSuggested}
             onOverrideReview={handleOverrideReview}
             onSetPriority={handlePriority}

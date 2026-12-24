@@ -3,6 +3,7 @@ from typing import Optional
 from sqlalchemy import text
 from .queue_policy import QueueCase, choose, displaced_indices, protection
 from .clinical_priority import effective_level
+from ..ml.model_agreement import evaluate_queue_eligibility
 from ..ml.region_policy import chest_route
 from sqlalchemy.orm import Session, joinedload
 
@@ -26,33 +27,52 @@ def compute_wait_seconds(exam: Examination, now: Optional[datetime] = None) -> f
     return max(0.0, round((end_dt - start_dt).total_seconds(), 1))
 
 
-def is_flagged(exam: Examination, threshold: float) -> bool:
+def session_eligibility_mode(db: Optional[Session]) -> str:
+    if db is not None and getattr(db, "info", None) and db.info.get("vigil_mode") == "research":
+        return "research_calibrated_pneumo"
+    return "live_global"
+
+
+def examination_eligibility(exam: Examination, threshold: float, mode: str = "live_global") -> dict:
     pred = exam.prediction
-    return bool(
-        chest_route(exam.body_part, exam.region_source)
-        and pred is not None
-        and not exam.needs_manual_review
-        and pred.status == "available"
-        and pred.pneumothorax_score is not None
-        and pred.pneumothorax_score >= threshold
+    ev = (pred.model_evidence if pred else None) or {}
+    cal = ev.get("calibrated") or {}
+    return evaluate_queue_eligibility(
+        pneumothorax_score=pred.pneumothorax_score if pred else None,
+        threshold=threshold,
+        prediction_status=pred.status if pred else "unavailable",
+        region_confirmed_chest=chest_route(exam.body_part, exam.region_source),
+        quality_warnings=exam.quality_warnings,
+        shift_status=pred.shift_status if pred else "Within reference",
+        model_evidence=pred.model_evidence if pred else None,
+        needs_manual_review=bool(exam.needs_manual_review),
+        mode=mode,
+        calibrated_primary=cal.get("primary_score"),
+        calibrated_secondary=cal.get("secondary_score"),
+        calibrated_primary_threshold=cal.get("primary_threshold"),
+        calibrated_secondary_threshold=cal.get("secondary_threshold"),
     )
 
 
-def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None) -> QueueCase:
+def is_flagged(exam: Examination, threshold: float, mode: str = "live_global") -> bool:
+    return bool(examination_eligibility(exam, threshold, mode=mode)["ai_promotion_eligible"])
+
+
+def queue_case(exam: Examination, threshold: float, bypasses: Optional[int] = None, mode: str = "live_global") -> QueueCase:
     level = effective_level(exam.priority_level, exam.manual_priority)
+    elig = examination_eligibility(exam, threshold, mode=mode)
     return QueueCase(
         code=exam.case_code, arrival=_ensure_utc(exam.upload_timestamp).timestamp(),
-        flagged=is_flagged(exam, threshold), emergency=level == "emergency", urgent=level == "urgent",
+        flagged=elig["ai_promotion_eligible"], emergency=level == "emergency", urgent=level == "urgent",
         bypasses=exam.bypass_count if bypasses is None else bypasses,
-        manual_review=bool(exam.needs_manual_review or exam.prediction is None
-                           or exam.prediction.status != "available"),
+        manual_review=elig["manual_review_required"],
     )
 
 
-def protection_reason(exam: Examination, now: Optional[datetime] = None) -> Optional[str]:
+def protection_reason(exam: Examination, now: Optional[datetime] = None, mode: str = "live_global") -> Optional[str]:
     if exam.review_status != "pending":
         return None
-    return protection(queue_case(exam, settings.VIGIL_FLAG_THRESHOLD),
+    return protection(queue_case(exam, settings.VIGIL_FLAG_THRESHOLD, mode=mode),
                       (now or datetime.now(timezone.utc)).timestamp(),
                       settings.VIGIL_BYPASS_CAP, settings.VIGIL_WAIT_PROTECTION_SECONDS)
 
@@ -70,19 +90,19 @@ def decision_reason(reason: str, item: QueueCase) -> str:
 
 
 def select_next_index(pending: list[Examination], cap: int, threshold: float,
-                      now: Optional[datetime] = None) -> tuple[int, str]:
+                      now: Optional[datetime] = None, mode: str = "live_global") -> tuple[int, str]:
     if not pending:
         return -1, "Queue is empty"
-    cases = [queue_case(ex, threshold) for ex in pending]
+    cases = [queue_case(ex, threshold, mode=mode) for ex in pending]
     idx, reason = choose(cases, (now or datetime.now(timezone.utc)).timestamp(),
                          "vigil", cap, settings.VIGIL_WAIT_PROTECTION_SECONDS)
     return idx, decision_reason(reason, cases[idx])
 
 
-def preview_order(pending: list[Examination], now: datetime) -> list[tuple[Examination, str]]:
+def preview_order(pending: list[Examination], now: datetime, mode: str = "live_global") -> list[tuple[Examination, str]]:
     """Replay at a single clock instant; no future arrivals or persisted changes."""
     exams = list(pending)
-    cases = [queue_case(ex, settings.VIGIL_FLAG_THRESHOLD) for ex in exams]
+    cases = [queue_case(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode) for ex in exams]
     output = []
     while cases:
         idx, reason = choose(cases, now.timestamp(), "vigil", settings.VIGIL_BYPASS_CAP,
@@ -140,8 +160,9 @@ def perform_review(
     displaced_codes: list[str] = []
 
     now = datetime.now(timezone.utc)
+    mode = session_eligibility_mode(db)
     if action_type == "suggested_review":
-        cases = [queue_case(ex, threshold) for ex in pending]
+        cases = [queue_case(ex, threshold, mode=mode) for ex in pending]
         suggested_idx, reason_code = choose(cases, now.timestamp(), "vigil", cap,
                                            settings.VIGIL_WAIT_PROTECTION_SECONDS)
         if target_idx != suggested_idx:
@@ -237,18 +258,23 @@ def compare_policies_on_db(db: Session, cap: Optional[int] = None) -> dict:
         .all()
     )
 
-    records = [
-        {
+    mode = session_eligibility_mode(db)
+    records = []
+    for idx, ex in enumerate(exams):
+        elig = examination_eligibility(ex, threshold, mode=mode)
+        level = effective_level(ex.priority_level, ex.manual_priority)
+        records.append({
             "case_code": ex.case_code,
             "arrival_rank": idx + 1,
             "score": ex.prediction.pneumothorax_score if chest_route(ex.body_part, ex.region_source) and ex.prediction and ex.prediction.status == "available" else None,
-            "flagged": is_flagged(ex, threshold),
-            "manual_priority": effective_level(ex.priority_level, ex.manual_priority) == "emergency",
-            "urgent": effective_level(ex.priority_level, ex.manual_priority) == "urgent",
+            "flagged": elig["ai_promotion_eligible"],
+            "blocked_reason": elig["blocked_reason"],
+            "manual_review_required": elig["manual_review_required"],
+            "clinical_priority": level,
+            "manual_priority": level == "emergency",
+            "urgent": level == "urgent",
             "has_gt": ex.ground_truth_label is not None,
-        }
-        for idx, ex in enumerate(exams)
-    ]
+        })
 
     if not records:
         return {
@@ -285,10 +311,15 @@ def compare_policies_on_db(db: Session, cap: Optional[int] = None) -> dict:
             "fifo_rank": fifo_r[r["case_code"]],
             "flags_first_rank": flags_r[r["case_code"]],
             "vigil_rank": vigil_r[r["case_code"]],
+            "positions_gained": fifo_r[r["case_code"]] - vigil_r[r["case_code"]],
             "vigil_bypasses": vigil_b[r["case_code"]],
             "pneumothorax_score": r["score"],
             "is_flagged": r["flagged"],
             "is_protected": effective_cap > 0 and vigil_b[r["case_code"]] >= effective_cap,
+            "protection_reason": "bypass" if (effective_cap > 0 and vigil_b[r["case_code"]] >= effective_cap) else None,
+            "blocked_reason": r["blocked_reason"],
+            "manual_review_required": r["manual_review_required"],
+            "clinical_priority": r["clinical_priority"],
         }
         for r in records
     ]

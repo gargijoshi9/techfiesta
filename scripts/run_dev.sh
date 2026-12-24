@@ -11,6 +11,18 @@ echo "Starting VIGIL FastAPI backend on http://127.0.0.1:8000 ..."
 ) &
 BACKEND_PID=$!
 
+echo "Waiting for backend readiness on http://127.0.0.1:8000/api/health ..."
+for _ in $(seq 1 60); do
+  if ! kill -0 "$BACKEND_PID" 2>/dev/null; then
+    echo "Backend process exited unexpectedly." >&2
+    exit 1
+  fi
+  if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+    break
+  fi
+  sleep 1
+done
+
 echo "Starting VIGIL Vite frontend on http://127.0.0.1:5173 ..."
 (
   cd "$ROOT_DIR/frontend"

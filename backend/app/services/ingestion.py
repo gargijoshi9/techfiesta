@@ -11,20 +11,28 @@ from ..utils.storage import cleanup_local_media, save_heatmap_image, save_media,
 from ..ml.distribution_shift import check_distribution_shift
 from ..ml.gradcam import generate_gradcam_overlay
 from ..ml.inference import model_service
+from ..ml.model_agreement import evaluate_queue_eligibility
 from ..ml.preprocessing import preprocess_radiograph
-from .scheduler import compute_wait_seconds, is_flagged, protection_reason
+from .scheduler import compute_wait_seconds, examination_eligibility, protection_reason
 from .clinical_priority import effective_level, review_advisories
 from ..ml.uncertainty import estimate_uncertainty_tta
 from ..ml.region_policy import BODY_PARTS, chest_route
 from ..ml import regional_models
 
 
-def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> ExaminationOut:
+def serialize_examination(
+    exam: Examination,
+    now: Optional[datetime] = None,
+    mode: str = "live_global",
+) -> ExaminationOut:
     now = now or datetime.now(timezone.utc)
-    protected = protection_reason(exam, now)
+    protected = protection_reason(exam, now, mode=mode)
+    elig = examination_eligibility(exam, settings.VIGIL_FLAG_THRESHOLD, mode=mode)
     pred_out = None
     if exam.prediction is not None and exam.region_source != "legacy_unconfirmed":
         p = exam.prediction
+        cal_info = ((p.model_evidence or {}).get("calibrated") or {})
+        suffix = "?worklist_mode=research" if mode == "research_calibrated_pneumo" else ""
         pred_out = ModelPredictionOut(
             model_name=p.model_name,
             model_version=p.model_version,
@@ -33,12 +41,14 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
             error_message=p.error_message,
             target_finding=p.target_finding,
             pneumothorax_score=p.pneumothorax_score,
+            calibrated_pneumothorax_score=cal_info.get("primary_score"),
+            calibration_version=cal_info.get("version"),
             pathology_scores=p.pathology_scores or {},
             model_evidence=p.model_evidence,
             calibrated=p.calibrated,
             inference_latency_ms=p.inference_latency_ms,
             heatmap_status=p.heatmap_status,
-            heatmap_url=f"/api/cases/{exam.id}/heatmap" if p.heatmap_path and p.heatmap_status == "available" else None,
+            heatmap_url=f"/api/cases/{exam.id}/heatmap{suffix}" if p.heatmap_path and p.heatmap_status == "available" else None,
             tta_mean_score=p.tta_mean_score,
             tta_std_score=p.tta_std_score,
             tta_passes=p.tta_passes,
@@ -76,13 +86,14 @@ def serialize_examination(exam: Examination, now: Optional[datetime] = None) -> 
         priority_version=exam.priority_version,
         review_advisories=(review_advisories(exam.prediction, exam.quality_warnings, exam.needs_manual_review)
             if chest_route(exam.body_part, exam.region_source) else [*(exam.quality_warnings or []), "Manual review: anatomy unconfirmed or regional research model not clinically validated"]),
-        needs_manual_review=bool(exam.needs_manual_review or exam.prediction is None
-                                 or exam.prediction.status != "available"),
+        needs_manual_review=elig["manual_review_required"],
         wait_seconds=compute_wait_seconds(exam, now),
         is_protected=protected is not None,
         protection_reason=protected,
-        is_flagged=is_flagged(exam, settings.VIGIL_FLAG_THRESHOLD),
-        image_url=f"/api/cases/{exam.id}/image",
+        is_flagged=elig["ai_promotion_eligible"],
+        eligibility_mode=mode,
+        eligibility_reason=elig["blocked_reason"],
+        image_url=f"/api/cases/{exam.id}/image{'?worklist_mode=research' if mode == 'research_calibrated_pneumo' else ''}",
         prediction=pred_out,
     )
 
@@ -221,6 +232,36 @@ def analyze_region(db, exam, validated, run_tta=True, run_gradcam=True):
             or stability_label in (None, "Unstable", "Unavailable")
             or shift.status != "Within reference"):
         exam.needs_manual_review = True
+
+    cal_info = evidence.get("calibrated") or {}
+    evidence["eligibility"] = {
+        "live_global": evaluate_queue_eligibility(
+            pneumothorax_score=inf.pneumothorax_score,
+            threshold=settings.VIGIL_FLAG_THRESHOLD,
+            prediction_status=inf.status,
+            region_confirmed_chest=True,
+            quality_warnings=validated.quality_warnings,
+            shift_status=shift.status,
+            model_evidence=evidence,
+            needs_manual_review=bool(exam.needs_manual_review),
+            mode="live_global",
+        ),
+        "research_calibrated_pneumo": evaluate_queue_eligibility(
+            pneumothorax_score=inf.pneumothorax_score,
+            threshold=settings.VIGIL_FLAG_THRESHOLD,
+            prediction_status=inf.status,
+            region_confirmed_chest=True,
+            quality_warnings=validated.quality_warnings,
+            shift_status=shift.status,
+            model_evidence=evidence,
+            needs_manual_review=False,
+            mode="research_calibrated_pneumo",
+            calibrated_primary=cal_info.get("primary_score"),
+            calibrated_secondary=cal_info.get("secondary_score"),
+            calibrated_primary_threshold=cal_info.get("primary_threshold"),
+            calibrated_secondary_threshold=cal_info.get("secondary_threshold"),
+        ),
+    }
 
     if overlay is not None and heatmap_status == "available":
         heatmap_path_str = save_heatmap_image(db, exam.id, overlay)

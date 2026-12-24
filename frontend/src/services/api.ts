@@ -12,8 +12,12 @@ import type {
   ReviewHistoryItem,
 } from '../types/vigil';
 
+let currentWorklistMode: 'live' | 'research' = 'live';
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const headers = new Headers(init?.headers);
+  headers.set('X-Vigil-Mode', currentWorklistMode);
+  const res = await fetch(url, { ...init, headers });
   if (!res.ok) {
     let msg = `HTTP ${res.status} ${res.statusText}`;
     try {
@@ -28,6 +32,8 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
+  setWorklistMode: (mode: 'live' | 'research') => { currentWorklistMode = mode; },
+  getWorklistMode: () => currentWorklistMode,
   getStats: () => request<DashboardStats>('/api/dashboard/stats'),
   getQueue: () => request<QueueResponse>('/api/queue'),
   getCases: (status?: string, search?: string) => {
@@ -58,6 +64,14 @@ export const api = {
     request<{ imported: number; skipped_duplicates: number; errors: unknown[] }>('/api/cases/import-samples', {
       method: 'POST',
     }),
+  importDemonstration: () =>
+    request<{ imported: number; skipped_duplicates: number; errors: unknown[] }>('/api/cases/import-demonstration', {
+      method: 'POST',
+    }),
+  resetResearchSession: () =>
+    request<{ reset: boolean; deleted_count: number }>('/api/cases/reset-research', {
+      method: 'POST',
+    }),
   reviewCase: (id: number, actionType: 'suggested_review' | 'manual_override' = 'suggested_review') =>
     request(`/api/cases/${id}/review`, {
       method: 'POST',
@@ -84,6 +98,8 @@ export const api = {
   deleteCase: (id: number) => request<{ deleted: string }>(`/api/cases/${id}`, { method: 'DELETE' }),
   clearAllCases: () => request<{ deleted_count: number }>('/api/cases', { method: 'DELETE' }),
   getQueueComparison: (cap: number) => request<QueueComparison>(`/api/queue/compare?cap=${cap}`),
+  getDatasetReplay: (split: 'demonstration' | 'evaluation', cap: number, mode: 'live_global' | 'research_calibrated_pneumo') =>
+    request<QueueComparison>(`/api/queue/replay?split=${split}&cap=${cap}&mode=${mode}`),
   simulateQueue: (params: Record<string, number>) => request<QueueSimulation>(
     "/api/queue/simulate?" + new URLSearchParams(Object.entries(params).map(([k,v]) => [k,String(v)]))),
   getModelStatus: () => request<ModelStatus>('/api/model/status'),

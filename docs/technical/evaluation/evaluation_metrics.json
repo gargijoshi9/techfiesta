@@ -1,0 +1,490 @@
+{
+  "dataset_name": "NIH ChestX-ray14 (held-out frontal PA/AP evaluation split)",
+  "evaluated_at": "2026-12-23T16:35:32.458287+00:00",
+  "model_name": "densenet121-res224-chex",
+  "evaluated_configuration": "Platt-calibrated DenseNet121 (experimental threshold 0.1217)",
+  "active_live_configuration": "Uncalibrated DenseNet121 op_norm (threshold 0.50) + global 3-finding agreement",
+  "sample_count": 500,
+  "failed_inference_count": 0,
+  "exploratory": false,
+  "calibrated": true,
+  "calibration_method": "platt_scaling",
+  "threshold": 0.1217,
+  "sensitivity": 0.8404,
+  "specificity": 0.4384,
+  "precision": 0.2573,
+  "f1": 0.394,
+  "accuracy": 0.514,
+  "balanced_accuracy": 0.6394,
+  "auroc": 0.7288,
+  "auprc": 0.4347,
+  "brier_score": 0.1347,
+  "ece": 0.0279,
+  "confusion_matrix": {
+    "tp": 79,
+    "tn": 178,
+    "fp": 228,
+    "fn": 15
+  },
+  "median_latency_ms": 18.7,
+  "p95_latency_ms": 221.0,
+  "baseline_op_norm_0_50": {
+    "sample_count": 500,
+    "positive_count": 94,
+    "negative_count": 406,
+    "threshold": 0.5,
+    "tp": 38,
+    "tn": 351,
+    "fp": 55,
+    "fn": 56,
+    "sensitivity": 0.4043,
+    "specificity": 0.8645,
+    "precision": 0.4086,
+    "f1": 0.4064,
+    "accuracy": 0.778,
+    "balanced_accuracy": 0.6344,
+    "auroc": 0.7288,
+    "auprc": 0.4347,
+    "brier_score": 0.143,
+    "ece": 0.0558,
+    "nll": 0.4483,
+    "ci_95": {
+      "auroc": [
+        0.6743,
+        0.7854
+      ],
+      "auprc": [
+        0.3409,
+        0.5455
+      ],
+      "sensitivity": [
+        0.3131,
+        0.5091
+      ],
+      "specificity": [
+        0.8313,
+        0.8971
+      ],
+      "f1": [
+        0.3221,
+        0.4947
+      ]
+    },
+    "mean_latency_ms": 53.68,
+    "p95_latency_ms": 221.0
+  },
+  "all_configurations": {
+    "densenet_op_norm_0_50": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.5,
+      "tp": 38,
+      "tn": 351,
+      "fp": 55,
+      "fn": 56,
+      "sensitivity": 0.4043,
+      "specificity": 0.8645,
+      "precision": 0.4086,
+      "f1": 0.4064,
+      "accuracy": 0.778,
+      "balanced_accuracy": 0.6344,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.143,
+      "ece": 0.0558,
+      "nll": 0.4483,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.3131,
+          0.5091
+        ],
+        "specificity": [
+          0.8313,
+          0.8971
+        ],
+        "f1": [
+          0.3221,
+          0.4947
+        ]
+      },
+      "mean_latency_ms": 53.68,
+      "p95_latency_ms": 221.0
+    },
+    "densenet_raw_sigmoid_0_50": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.5,
+      "tp": 0,
+      "tn": 406,
+      "fp": 0,
+      "fn": 94,
+      "sensitivity": 0.0,
+      "specificity": 1.0,
+      "precision": 0.0,
+      "f1": 0.0,
+      "accuracy": 0.812,
+      "balanced_accuracy": 0.5,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.1691,
+      "ece": 0.1574,
+      "nll": 0.647,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.0,
+          0.0
+        ],
+        "specificity": [
+          1.0,
+          1.0
+        ],
+        "f1": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "densenet_calibrated_0_50": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.5,
+      "tp": 5,
+      "tn": 404,
+      "fp": 2,
+      "fn": 89,
+      "sensitivity": 0.0532,
+      "specificity": 0.9951,
+      "precision": 0.7143,
+      "f1": 0.099,
+      "accuracy": 0.818,
+      "balanced_accuracy": 0.5241,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.1347,
+      "ece": 0.0279,
+      "nll": 0.4296,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.0115,
+          0.1023
+        ],
+        "specificity": [
+          0.9876,
+          1.0
+        ],
+        "f1": [
+          0.0222,
+          0.1818
+        ]
+      },
+      "mean_latency_ms": 53.68,
+      "p95_latency_ms": 221.0
+    },
+    "densenet_calibrated_youden": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.1217,
+      "tp": 79,
+      "tn": 178,
+      "fp": 228,
+      "fn": 15,
+      "sensitivity": 0.8404,
+      "specificity": 0.4384,
+      "precision": 0.2573,
+      "f1": 0.394,
+      "accuracy": 0.514,
+      "balanced_accuracy": 0.6394,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.1347,
+      "ece": 0.0279,
+      "nll": 0.4296,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.7647,
+          0.9157
+        ],
+        "specificity": [
+          0.391,
+          0.4862
+        ],
+        "f1": [
+          0.3351,
+          0.4526
+        ]
+      },
+      "mean_latency_ms": 53.68,
+      "p95_latency_ms": 221.0
+    },
+    "densenet_calibrated_sens90": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.1217,
+      "tp": 79,
+      "tn": 178,
+      "fp": 228,
+      "fn": 15,
+      "sensitivity": 0.8404,
+      "specificity": 0.4384,
+      "precision": 0.2573,
+      "f1": 0.394,
+      "accuracy": 0.514,
+      "balanced_accuracy": 0.6394,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.1347,
+      "ece": 0.0279,
+      "nll": 0.4296,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.7647,
+          0.9157
+        ],
+        "specificity": [
+          0.391,
+          0.4862
+        ],
+        "f1": [
+          0.3351,
+          0.4526
+        ]
+      },
+      "mean_latency_ms": 53.68,
+      "p95_latency_ms": 221.0
+    },
+    "densenet_calibrated_maxf1": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.1357,
+      "tp": 78,
+      "tn": 200,
+      "fp": 206,
+      "fn": 16,
+      "sensitivity": 0.8298,
+      "specificity": 0.4926,
+      "precision": 0.2746,
+      "f1": 0.4127,
+      "accuracy": 0.556,
+      "balanced_accuracy": 0.6612,
+      "auroc": 0.7288,
+      "auprc": 0.4347,
+      "brier_score": 0.1347,
+      "ece": 0.0279,
+      "nll": 0.4296,
+      "ci_95": {
+        "auroc": [
+          0.6743,
+          0.7854
+        ],
+        "auprc": [
+          0.3409,
+          0.5455
+        ],
+        "sensitivity": [
+          0.7527,
+          0.9082
+        ],
+        "specificity": [
+          0.4453,
+          0.5412
+        ],
+        "f1": [
+          0.3541,
+          0.4743
+        ]
+      }
+    },
+    "resnet50_exploratory_op_norm_0_50": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.5,
+      "tp": 13,
+      "tn": 405,
+      "fp": 1,
+      "fn": 81,
+      "sensitivity": 0.1383,
+      "specificity": 0.9975,
+      "precision": 0.9286,
+      "f1": 0.2407,
+      "accuracy": 0.836,
+      "balanced_accuracy": 0.5679,
+      "auroc": 0.8733,
+      "auprc": 0.6724,
+      "brier_score": 0.1281,
+      "ece": 0.122,
+      "nll": 0.4469,
+      "ci_95": {
+        "auroc": [
+          0.832,
+          0.9092
+        ],
+        "auprc": [
+          0.5717,
+          0.7599
+        ],
+        "sensitivity": [
+          0.0723,
+          0.2136
+        ],
+        "specificity": [
+          0.9923,
+          1.0
+        ],
+        "f1": [
+          0.1321,
+          0.347
+        ]
+      },
+      "mean_latency_ms": 106.75,
+      "p95_latency_ms": 266.85
+    },
+    "resnet50_exploratory_calibrated_youden": {
+      "sample_count": 500,
+      "positive_count": 94,
+      "negative_count": 406,
+      "threshold": 0.1299,
+      "tp": 80,
+      "tn": 291,
+      "fp": 115,
+      "fn": 14,
+      "sensitivity": 0.8511,
+      "specificity": 0.7167,
+      "precision": 0.4103,
+      "f1": 0.5536,
+      "accuracy": 0.742,
+      "balanced_accuracy": 0.7839,
+      "auroc": 0.8733,
+      "auprc": 0.6724,
+      "brier_score": 0.0972,
+      "ece": 0.0185,
+      "nll": 0.32,
+      "ci_95": {
+        "auroc": [
+          0.832,
+          0.9092
+        ],
+        "auprc": [
+          0.5717,
+          0.7599
+        ],
+        "sensitivity": [
+          0.7742,
+          0.9184
+        ],
+        "specificity": [
+          0.6675,
+          0.7583
+        ],
+        "f1": [
+          0.4842,
+          0.6186
+        ]
+      },
+      "mean_latency_ms": 106.75,
+      "p95_latency_ms": 266.85
+    }
+  },
+  "cross_model_agreement": [
+    {
+      "strategy": "1. Global 3-finding raw gate (live)",
+      "total": 500,
+      "manual_review_count": 382,
+      "manual_review_rate": 0.764,
+      "eligible_promotion_count": 0,
+      "eligible_promotion_rate": 0.0,
+      "positive_blocked_from_promotion": 38,
+      "negative_incorrectly_promoted": 0,
+      "cohort_eligible_sensitivity": 0.0
+    },
+    {
+      "strategy": "2. Pneumothorax-only raw gate",
+      "total": 500,
+      "manual_review_count": 159,
+      "manual_review_rate": 0.318,
+      "eligible_promotion_count": 4,
+      "eligible_promotion_rate": 0.008,
+      "positive_blocked_from_promotion": 34,
+      "negative_incorrectly_promoted": 0,
+      "cohort_eligible_sensitivity": 0.0426
+    },
+    {
+      "strategy": "3. Independently calibrated Pneumothorax gate",
+      "total": 500,
+      "manual_review_count": 263,
+      "manual_review_rate": 0.526,
+      "eligible_promotion_count": 96,
+      "eligible_promotion_rate": 0.192,
+      "positive_blocked_from_promotion": 45,
+      "negative_incorrectly_promoted": 62,
+      "cohort_eligible_sensitivity": 0.3617
+    },
+    {
+      "strategy": "4. Primary-model-only (calibrated Youden)",
+      "total": 500,
+      "manual_review_count": 0,
+      "manual_review_rate": 0.0,
+      "eligible_promotion_count": 307,
+      "eligible_promotion_rate": 0.614,
+      "positive_blocked_from_promotion": 0,
+      "negative_incorrectly_promoted": 228,
+      "cohort_eligible_sensitivity": 0.8404
+    }
+  ],
+  "limitation_notice": "Evaluated on selectively sampled NIH ChestX-ray14 (18.8% positive prevalence) with NLP report-derived labels. ResNet50 metrics are exploratory due to NIH ChestX-ray8 training overlap.",
+  "charts": [
+    "roc_curve.png",
+    "precision_recall_curve.png",
+    "confusion_matrix.png",
+    "calibration_curve.png",
+    "score_distribution.png",
+    "threshold_tradeoff.png",
+    "model_comparison.png"
+  ]
+}

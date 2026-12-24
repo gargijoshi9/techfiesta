@@ -8,7 +8,13 @@ from ...models import AuditEvent, Examination, ModelPrediction, ReviewHistory
 from ...schemas import AuditEventOut, DashboardStatsOut
 from ...ml.inference import model_service
 from ...services.clinical_priority import effective_level
-from ...services.scheduler import compute_wait_seconds, is_flagged, protection_reason
+from ...services.scheduler import (
+    compute_wait_seconds,
+    examination_eligibility,
+    is_flagged,
+    protection_reason,
+    session_eligibility_mode,
+)
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -19,14 +25,14 @@ def get_dashboard_stats(db: Session = Depends(get_db)):
     pending = [ex for ex in exams if ex.review_status == "pending"]
     reviewed = [ex for ex in exams if ex.review_status == "reviewed"]
 
-    flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD))
+    mode = session_eligibility_mode(db)
+    flagged_pending = sum(1 for ex in pending if is_flagged(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode))
     now = datetime.now(timezone.utc)
-    protected_pending = sum(1 for ex in pending if protection_reason(ex, now))
+    protected_pending = sum(1 for ex in pending if protection_reason(ex, now, mode=mode))
     manual_pending = sum(
         1
         for ex in pending
-        if ex.needs_manual_review
-        or (ex.prediction is None or ex.prediction.status != "available")
+        if examination_eligibility(ex, settings.VIGIL_FLAG_THRESHOLD, mode=mode)["manual_review_required"]
     )
 
     waits = [compute_wait_seconds(ex, now) for ex in pending]

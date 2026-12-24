@@ -90,15 +90,23 @@ class SecondaryModelService:
                 if self.name == RESNET_ID:
                     tensor = preprocess_radiograph(image, 512).tensor.to(self.device)
                     output = self.model(tensor)[0].cpu().tolist()
+                    logits = self.model.model(tensor)[0].cpu().tolist()
                     pairs = zip(("Pneumothorax", "Pleural Effusion", "Edema"),
                                 ("Pneumothorax", "Effusion", "Edema"))
                     scores = {label: output[self.model.pathologies.index(raw)] for label, raw in pairs}
+                    pneumo_logit = float(logits[self.model.pathologies.index("Pneumothorax")])
                 else:
                     tensor = efficientnet_transform()(image).unsqueeze(0).to(self.device)
                     scores = dict(zip(FINDINGS, torch.sigmoid(self.model(tensor)[0]).cpu().tolist()))
+                    pneumo_logit = None
             if not all(valid_score(val) for val in scores.values()):
                 raise ValueError("Invalid model score")
-            result.update(status="available", scores={k: round(v, 4) for k, v in scores.items()}, error=None)
+            result.update(
+                status="available",
+                scores={k: round(v, 4) for k, v in scores.items()},
+                pneumothorax_logit=round(pneumo_logit, 6) if pneumo_logit is not None else None,
+                error=None,
+            )
         except Exception as exc:
             result.update(status="error", error=type(exc).__name__ + ": inference failed")
         return result

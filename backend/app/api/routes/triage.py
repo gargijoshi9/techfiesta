@@ -5,6 +5,7 @@ from ...models import Examination, AuditEvent
 from ...schemas import ExaminationOut, PriorityRequest, AcknowledgeRequest, AuditEventOut
 from ...services.clinical_triage import set_priority, acknowledge
 from ...services.ingestion import serialize_examination
+from ...services.scheduler import session_eligibility_mode
 
 router = APIRouter(prefix="/api/cases", tags=["clinical priority"])
 
@@ -14,7 +15,7 @@ def update_priority(case_id: int, body: PriorityRequest, db: Session = Depends(g
     if not body.reason.strip():
         raise HTTPException(status_code=422, detail="A priority change requires a reason.")
     try:
-        return serialize_examination(set_priority(db, case_id, body.level, body.reason, body.expected_version))
+        return serialize_examination(set_priority(db, case_id, body.level, body.reason, body.expected_version), mode=session_eligibility_mode(db))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -24,7 +25,7 @@ def update_priority(case_id: int, body: PriorityRequest, db: Session = Depends(g
 @router.post("/{case_id}/priority/acknowledge", response_model=ExaminationOut)
 def acknowledge_priority(case_id: int, body: AcknowledgeRequest, db: Session = Depends(get_db)):
     try:
-        return serialize_examination(acknowledge(db, case_id, body.expected_version))
+        return serialize_examination(acknowledge(db, case_id, body.expected_version), mode=session_eligibility_mode(db))
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:

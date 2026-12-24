@@ -15,6 +15,8 @@ class ModelPredictionOut(BaseModel):
     error_message: Optional[str] = None
     target_finding: str
     pneumothorax_score: Optional[float] = None
+    calibrated_pneumothorax_score: Optional[float] = None
+    calibration_version: Optional[str] = None
     pathology_scores: dict[str, float] = {}
     model_evidence: Optional[dict[str, Any]] = None
     calibrated: bool
@@ -66,6 +68,8 @@ class ExaminationOut(BaseModel):
     is_protected: bool = False
     protection_reason: Optional[str] = None
     is_flagged: bool = False
+    eligibility_mode: str = "live_global"
+    eligibility_reason: Optional[str] = None
     image_url: str = ""
     prediction: Optional[ModelPredictionOut] = None
 
@@ -148,10 +152,17 @@ class PolicyComparisonRow(BaseModel):
     fifo_rank: int
     flags_first_rank: int
     vigil_rank: int
+    positions_gained: int = 0
     vigil_bypasses: int
     pneumothorax_score: Optional[float] = None
+    calibrated_score: Optional[float] = None
     is_flagged: bool
     is_protected: bool
+    protection_reason: Optional[str] = None
+    blocked_reason: Optional[str] = None
+    manual_review_required: bool = False
+    clinical_priority: str = "unassigned"
+    ground_truth_positive: Optional[bool] = None
 
 
 class PolicySummaryOut(BaseModel):
@@ -161,6 +172,7 @@ class PolicySummaryOut(BaseModel):
     protected_count: int
     max_displacement: int
     flagged_mean_rank: Optional[float] = None
+    positive_mean_rank: Optional[float] = None
 
 
 class QueueComparisonOut(BaseModel):

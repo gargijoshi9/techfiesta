@@ -1,3 +1,4 @@
+import csv
 import json
 from pathlib import Path
 from typing import Optional
@@ -7,12 +8,12 @@ from sqlalchemy import text, delete
 from sqlalchemy.orm import Session, joinedload
 from sqlalchemy.exc import SQLAlchemyError
 
-from ...core.config import settings
+from ...core.config import REPO_ROOT, settings
 from ...db.database import get_db
 from ...models import AuditEvent, Examination, ModelPrediction, StoredMedia
 from ...schemas import ExaminationOut, RegionUpdate, OverrideRequest, ReviewRequest, ReviewResultOut
 from ...services.ingestion import ingest_radiograph_bytes, serialize_examination, analyze_region
-from ...services.scheduler import perform_review
+from ...services.scheduler import perform_review, session_eligibility_mode
 from ...services.clinical_triage import legacy_priority
 from ...utils.image_validation import ImageValidationError, validate_and_decode_image
 from ...ml.region_policy import BodyPart
@@ -46,7 +47,7 @@ async def upload_case(
     except SQLAlchemyError as exc:
         db.rollback()
         raise HTTPException(503, "Unable to store examination. Check database and media storage configuration.") from exc
-    return serialize_examination(exam)
+    return serialize_examination(exam, mode=session_eligibility_mode(db))
 
 
 @router.post("/upload-batch")
@@ -130,6 +131,76 @@ def import_real_samples(db: Session = Depends(get_db)):
     }
 
 
+@router.post("/import-demonstration")
+def import_demonstration_cases(db: Session = Depends(get_db)):
+    if session_eligibility_mode(db) != "research_calibrated_pneumo":
+        raise HTTPException(
+            status_code=400,
+            detail="Demonstration cohort import is only allowed in isolated Research Worklist mode.",
+        )
+    labels_csv = settings.VIGIL_DATA_DIR / "labelled" / "demonstration" / "labels.csv"
+    if not labels_csv.exists():
+        raise HTTPException(
+            status_code=404,
+            detail="Demonstration dataset not found at data/labelled/demonstration/labels.csv.",
+        )
+    with labels_csv.open("r", encoding="utf-8") as f:
+        rows = list(csv.DictReader(f))
+
+    imported = 0
+    skipped_duplicates = 0
+    errors = []
+    for r in rows:
+        img_path = Path(r["local_path"])
+        if not img_path.is_absolute():
+            img_path = REPO_ROOT / img_path
+        if not img_path.exists():
+            errors.append({"file": str(img_path), "detail": "Missing file on disk"})
+            continue
+        try:
+            gt_label = "Pneumothorax" if str(r.get("pneumothorax_binary")) == "1" else "No Pneumothorax"
+            _, created = ingest_radiograph_bytes(
+                db=db,
+                raw_bytes=img_path.read_bytes(),
+                filename=img_path.name,
+                source_type="sample",
+                body_part="chest",
+                dataset_name="NIH ChestX-ray14 (demonstration)",
+                ground_truth_label=gt_label,
+            )
+            if created:
+                imported += 1
+            else:
+                skipped_duplicates += 1
+        except ImageValidationError as exc:
+            db.rollback()
+            errors.append({"file": img_path.name, "detail": exc.detail})
+        except (StorageError, SQLAlchemyError) as exc:
+            db.rollback()
+            errors.append({"file": img_path.name, "detail": f"Unable to store examination: {type(exc).__name__}"})
+
+    return {
+        "imported": imported,
+        "skipped_duplicates": skipped_duplicates,
+        "errors": errors,
+    }
+
+
+@router.post("/reset-research")
+def reset_research_session(db: Session = Depends(get_db)):
+    if session_eligibility_mode(db) != "research_calibrated_pneumo":
+        raise HTTPException(
+            status_code=400,
+            detail="Reset Research Session is strictly scoped to isolated Research Worklist mode.",
+        )
+    deleted_count = db.query(Examination).count()
+    db.execute(delete(AuditEvent))
+    db.execute(delete(StoredMedia))
+    db.execute(delete(Examination))
+    db.commit()
+    return {"reset": True, "deleted_count": deleted_count}
+
+
 @router.get("", response_model=list[ExaminationOut])
 def list_cases(
     status: Optional[str] = Query(default=None),
@@ -147,7 +218,8 @@ def list_cases(
             | (Examination.dataset_name.ilike(term))
         )
     exams = q.order_by(Examination.upload_timestamp.asc(), Examination.id.asc()).all()
-    return [serialize_examination(ex) for ex in exams]
+    mode = session_eligibility_mode(db)
+    return [serialize_examination(ex, mode=mode) for ex in exams]
 
 
 @router.get("/{case_id}", response_model=ExaminationOut)
@@ -160,7 +232,7 @@ def get_case(case_id: int, db: Session = Depends(get_db)):
     )
     if exam is None:
         raise HTTPException(status_code=404, detail="Examination not found.")
-    return serialize_examination(exam)
+    return serialize_examination(exam, mode=session_eligibility_mode(db))
 
 
 def _read_media(db, exam, ref, kind):
@@ -247,7 +319,7 @@ def update_region(case_id: int, body: RegionUpdate, db: Session = Depends(get_db
     if old_heatmap != new_pred.heatmap_path:
         cleanup_local_media(old_heatmap, "heatmap", dialect)
     db.refresh(exam)
-    return serialize_examination(exam)
+    return serialize_examination(exam, mode=session_eligibility_mode(db))
 
 
 @router.get("/{case_id}/image")
@@ -307,7 +379,7 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
-        return serialize_examination(exam)
+        return serialize_examination(exam, mode=session_eligibility_mode(db))
 
     if body.review_now:
         try:
@@ -325,7 +397,7 @@ def override_case(case_id: int, body: OverrideRequest, db: Session = Depends(get
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
-    return serialize_examination(exam)
+    return serialize_examination(exam, mode=session_eligibility_mode(db))
 
 
 def _delete_examination(db, exam):

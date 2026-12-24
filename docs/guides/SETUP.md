@@ -67,6 +67,15 @@ cd frontend && npm run dev -- --host 127.0.0.1 --port 5173
 ## Run Tests
 ```bash
 backend/.venv/bin/pytest backend/tests -v
-cd frontend && npm run build
+cd frontend && npm test && npm run build
 node archive/prototype/test.cjs
+```
+
+## Calibration, Held-Out Evaluation & Isolated Queue Demonstration
+```bash
+backend/.venv/bin/python backend/scripts/run_batch_inference.py --split calibration
+backend/.venv/bin/python backend/scripts/calibrate_model.py
+backend/.venv/bin/python backend/scripts/run_batch_inference.py --split evaluation
+backend/.venv/bin/python backend/scripts/evaluate_model.py
+backend/.venv/bin/python backend/scripts/demonstrate_queue_policies.py
 ```

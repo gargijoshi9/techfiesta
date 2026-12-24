@@ -1,0 +1,9 @@
+config,auroc,auprc,sensitivity,specificity,f1,brier_score,ece,mean_latency_ms,p95_latency_ms
+densenet_op_norm_0_50,0.7288,0.4347,0.4043,0.8645,0.4064,0.143,0.0558,53.68,221.0
+densenet_raw_sigmoid_0_50,0.7288,0.4347,0.0,1.0,0.0,0.1691,0.1574,,
+densenet_calibrated_0_50,0.7288,0.4347,0.0532,0.9951,0.099,0.1347,0.0279,53.68,221.0
+densenet_calibrated_youden,0.7288,0.4347,0.8404,0.4384,0.394,0.1347,0.0279,53.68,221.0
+densenet_calibrated_sens90,0.7288,0.4347,0.8404,0.4384,0.394,0.1347,0.0279,53.68,221.0
+densenet_calibrated_maxf1,0.7288,0.4347,0.8298,0.4926,0.4127,0.1347,0.0279,,
+resnet50_exploratory_op_norm_0_50,0.8733,0.6724,0.1383,0.9975,0.2407,0.1281,0.122,106.75,266.85
+resnet50_exploratory_calibrated_youden,0.8733,0.6724,0.8511,0.7167,0.5536,0.0972,0.0185,106.75,266.85

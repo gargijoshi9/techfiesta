@@ -1,16 +1,18 @@
 from datetime import datetime, timezone
 from typing import Optional
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...core.config import settings
 from ...db.database import get_db
 from ...schemas import QueueComparisonOut, QueueEntryOut, QueueResponse
+from ...services.dataset_replay import compare_real_dataset_replay
 from ...services.ingestion import serialize_examination
 from ...services.scheduler import (
     compare_policies_on_db,
     get_ordered_pending,
     preview_order,
+    session_eligibility_mode,
 )
 
 from ...services.queue_simulation import simulate
@@ -27,13 +29,14 @@ def get_queue(db: Session = Depends(get_db)):
     next_entry: Optional[QueueEntryOut] = None
 
     now = datetime.now(timezone.utc)
-    review_sequence = preview_order(pending, now)
+    mode = session_eligibility_mode(db)
+    review_sequence = preview_order(pending, now, mode=mode)
 
     for idx, (ex, reason) in enumerate(review_sequence):
         is_next = idx == 0
         entry = QueueEntryOut(
             position=idx + 1,
-            examination=serialize_examination(ex, now),
+            examination=serialize_examination(ex, now, mode=mode),
             decision_reason=reason,
             is_next_suggested=is_next,
         )
@@ -63,6 +66,20 @@ def get_queue_comparison(
     db: Session = Depends(get_db),
 ):
     return compare_policies_on_db(db, cap=cap)
+
+
+@router.get("/replay")
+def get_dataset_replay(
+    split: str = Query(default="demonstration", pattern="^(demonstration|evaluation)$"),
+    cap: Optional[int] = Query(default=None, ge=0, le=12),
+    mode: str = Query(default="research_calibrated_pneumo", pattern="^(live_global|research_calibrated_pneumo)$"),
+):
+    try:
+        return compare_real_dataset_replay(split=split, cap=cap, mode=mode)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @router.get("/simulate")

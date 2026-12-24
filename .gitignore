@@ -22,6 +22,7 @@ dist/
 build/
 frontend/dist/
 frontend/build/
+*.tsbuildinfo
 
 # Environment & Secrets
 .env
@@ -47,6 +48,7 @@ data/reference_v2/*
 !data/reference_v2/manifest.json
 data/evaluation/*
 data/labelled/
+data/artifacts/calibration/cache_*.csv
 weights/
 storage/
 

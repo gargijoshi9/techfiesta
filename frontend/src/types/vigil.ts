@@ -6,6 +6,8 @@ export interface ModelPrediction {
   error_message: string | null;
   target_finding: string;
   pneumothorax_score: number | null;
+  calibrated_pneumothorax_score?: number | null;
+  calibration_version?: string | null;
   pathology_scores: Record<string, number>;
   model_evidence?: {
     models: { name: string; checkpoint: string; device: string; status: string; scores: Record<string, number>; error?: string | null }[];
@@ -64,6 +66,8 @@ export interface Examination {
   is_protected: boolean;
   protection_reason?: 'bypass' | 'waiting_time' | null;
   is_flagged: boolean;
+  eligibility_mode?: string;
+  eligibility_reason?: string | null;
   image_url: string;
   prediction: ModelPrediction | null;
 }
@@ -110,6 +114,7 @@ export interface PolicySummary {
   protected_count: number;
   max_displacement: number;
   flagged_mean_rank: number | null;
+  positive_mean_rank?: number | null;
 }
 
 export interface PolicyComparisonRow {
@@ -118,17 +123,34 @@ export interface PolicyComparisonRow {
   fifo_rank: number;
   flags_first_rank: number;
   vigil_rank: number;
+  positions_gained?: number;
   vigil_bypasses: number;
   pneumothorax_score: number | null;
+  calibrated_score?: number | null;
   is_flagged: boolean;
   is_protected: boolean;
+  protection_reason?: string | null;
+  blocked_reason?: string | null;
+  manual_review_required?: boolean;
+  clinical_priority?: string;
+  ground_truth_positive?: boolean | null;
 }
 
 export interface QueueComparison {
+  dataset_name?: string;
+  split?: string;
+  mode?: string;
+  replay_type?: string;
   total_cases: number;
   bypass_cap: number;
   flag_threshold: number;
   has_ground_truth: boolean;
+  eligible_count?: number;
+  positive_count?: number;
+  negative_count?: number;
+  positive_promoted_count?: number;
+  negative_promoted_count?: number;
+  protection_blocked_displacements?: number;
   policies: PolicySummary[];
   rows: PolicyComparisonRow[];
 }
@@ -164,15 +186,47 @@ export interface ModelMetrics {
   distribution_warning_count: number;
   stability_counts: Record<string, number>;
   evaluation: {
+    dataset_name?: string;
+    evaluated_at?: string;
+    model_name?: string;
+    evaluated_configuration?: string;
+    active_live_configuration?: string;
     sample_count: number;
+    failed_inference_count?: number;
     exploratory: boolean;
+    calibrated?: boolean;
+    calibration_method?: string;
     threshold: number;
     sensitivity: number;
     specificity: number;
+    precision?: number;
     f1: number;
+    accuracy?: number;
+    balanced_accuracy?: number;
     auroc: number | null;
+    auprc?: number | null;
+    brier_score?: number | null;
+    ece?: number | null;
     confusion_matrix: { tn: number; fp: number; fn: number; tp: number };
     median_latency_ms: number | null;
+    p95_latency_ms?: number | null;
+    baseline_op_norm_0_50?: {
+      threshold: number;
+      sensitivity: number;
+      specificity: number;
+      precision: number;
+      f1: number;
+      auroc: number | null;
+      auprc: number | null;
+      brier_score: number | null;
+      ece: number | null;
+      tp: number;
+      tn: number;
+      fp: number;
+      fn: number;
+    };
+    limitation_notice?: string;
+    charts?: string[];
   } | null;
 }
 

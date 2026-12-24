@@ -1,0 +1,143 @@
+{
+  "version": "calibration_v1",
+  "created_at": "2026-12-23T16:33:20.282179+00:00",
+  "calibration_sample_count": 200,
+  "calibration_positive_count": 38,
+  "calibration_prevalence": 0.19,
+  "note": "Platt scaling fitted strictly on 200-image NIH ChestX-ray14 calibration split (19.0% pos).",
+  "models": {
+    "densenet121-res224-chex": {
+      "selected_method": "platt_scaling",
+      "artifact": {
+        "method": "platt_scaling",
+        "coef": 0.7415840169599038,
+        "intercept": 1.337465363617064
+      },
+      "cv_summary": {
+        "uncalibrated_sigmoid": {
+          "nll": 0.6605,
+          "brier_score": 0.1703,
+          "ece": 0.1591,
+          "auroc": 0.7164
+        },
+        "temperature_scaling": {
+          "nll": 0.4477,
+          "brier_score": 0.1416,
+          "ece": 0.0272,
+          "auroc": 0.7151
+        },
+        "platt_scaling": {
+          "nll": 0.4379,
+          "brier_score": 0.1377,
+          "ece": 0.0501,
+          "auroc": 0.7152
+        }
+      },
+      "experimental_thresholds_oof": {
+        "max_f1": {
+          "threshold": 0.1357,
+          "f1": 0.4238,
+          "sens": 0.8421,
+          "spec": 0.5,
+          "fp": 81
+        },
+        "youden_j": {
+          "threshold": 0.1217,
+          "j": 0.347,
+          "sens": 0.9211,
+          "spec": 0.4259,
+          "fp": 93
+        },
+        "sens_90": {
+          "threshold": 0.1217,
+          "sens": 0.9211,
+          "spec": 0.4259,
+          "fp": 93
+        },
+        "sens_95": {
+          "threshold": 0.0807,
+          "sens": 0.9737,
+          "spec": 0.2346,
+          "fp": 124
+        }
+      }
+    },
+    "resnet50-res512-all": {
+      "selected_method": "platt_scaling",
+      "artifact": {
+        "method": "platt_scaling",
+        "coef": 0.9642525631132572,
+        "intercept": 1.7681460368783148
+      },
+      "cv_summary": {
+        "uncalibrated_sigmoid": {
+          "nll": 0.4366,
+          "brier_score": 0.1304,
+          "ece": 0.1228,
+          "auroc": 0.8973
+        },
+        "temperature_scaling": {
+          "nll": 0.3515,
+          "brier_score": 0.1123,
+          "ece": 0.0786,
+          "auroc": 0.8852
+        },
+        "platt_scaling": {
+          "nll": 0.3241,
+          "brier_score": 0.1001,
+          "ece": 0.0613,
+          "auroc": 0.8845
+        }
+      },
+      "experimental_thresholds_oof": {
+        "max_f1": {
+          "threshold": 0.2942,
+          "f1": 0.6747,
+          "sens": 0.7368,
+          "spec": 0.8951,
+          "fp": 17
+        },
+        "youden_j": {
+          "threshold": 0.1299,
+          "j": 0.6618,
+          "sens": 0.9211,
+          "spec": 0.7407,
+          "fp": 42
+        },
+        "sens_90": {
+          "threshold": 0.1306,
+          "sens": 0.9211,
+          "spec": 0.7407,
+          "fp": 42
+        },
+        "sens_95": {
+          "threshold": 0.032,
+          "sens": 0.9737,
+          "spec": 0.3827,
+          "fp": 100
+        }
+      }
+    }
+  },
+  "densenet_baseline_op_norm_calibration": {
+    "sample_count": 200,
+    "positive_count": 38,
+    "negative_count": 162,
+    "threshold": 0.5,
+    "tp": 13,
+    "tn": 141,
+    "fp": 21,
+    "fn": 25,
+    "sensitivity": 0.3421,
+    "specificity": 0.8704,
+    "precision": 0.3824,
+    "f1": 0.3611,
+    "accuracy": 0.77,
+    "balanced_accuracy": 0.6062,
+    "auroc": 0.7164,
+    "auprc": 0.4498,
+    "brier_score": 0.1467,
+    "ece": 0.0851,
+    "nll": 0.457
+  }
+}

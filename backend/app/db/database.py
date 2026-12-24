@@ -1,3 +1,5 @@
+from pathlib import Path
+from fastapi import Request
 from sqlalchemy import create_engine, inspect, text, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 
@@ -31,9 +33,36 @@ engine = create_app_engine(settings.effective_database_url)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine, future=True)
 Base = declarative_base()
 
+_research_engine = None
+_ResearchSessionLocal = None
 
-def get_db():
-    db = SessionLocal()
+
+def _get_research_session_local():
+    global _research_engine, _ResearchSessionLocal
+    if _ResearchSessionLocal is None:
+        db_dir = Path(settings.VIGIL_DATA_DIR) / "database"
+        db_dir.mkdir(parents=True, exist_ok=True)
+        research_url = f"sqlite:///{(db_dir / 'research_worklist.db').resolve()}"
+        _research_engine = create_app_engine(research_url)
+        from .. import models  # noqa: F401
+        Base.metadata.create_all(bind=_research_engine)
+        _ResearchSessionLocal = sessionmaker(
+            autocommit=False, autoflush=False, bind=_research_engine, future=True
+        )
+    return _ResearchSessionLocal
+
+
+def get_db(request: Request = None):
+    mode = "live"
+    if request is not None:
+        req_mode = request.headers.get("X-Vigil-Mode") or request.query_params.get("worklist_mode")
+        if req_mode == "research":
+            mode = "research"
+    if mode == "research":
+        db = _get_research_session_local()()
+    else:
+        db = SessionLocal()
+    db.info["vigil_mode"] = mode
     try:
         yield db
     finally:

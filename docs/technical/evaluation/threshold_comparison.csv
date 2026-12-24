@@ -1,0 +1,6 @@
+config,threshold,sensitivity,specificity,precision,f1,accuracy,balanced_accuracy,tp,fp,tn,fn
+densenet_op_norm_0_50,0.5,0.4043,0.8645,0.4086,0.4064,0.778,0.6344,38,55,351,56
+densenet_calibrated_0_50,0.5,0.0532,0.9951,0.7143,0.099,0.818,0.5241,5,2,404,89
+densenet_calibrated_maxf1,0.1357,0.8298,0.4926,0.2746,0.4127,0.556,0.6612,78,206,200,16
+densenet_calibrated_youden,0.1217,0.8404,0.4384,0.2573,0.394,0.514,0.6394,79,228,178,15
+densenet_calibrated_sens90,0.1217,0.8404,0.4384,0.2573,0.394,0.514,0.6394,79,228,178,15

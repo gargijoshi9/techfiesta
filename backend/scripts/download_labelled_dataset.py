@@ -27,13 +27,20 @@ LICENSE_INFO = "NIH Clinical Center ChestX-ray14 (Public Research Dataset / CC0-
 
 
 def _fetch_page(split: str, offset: int, length: int = 100) -> list[dict]:
-    resp = requests.get(
-        HF_ROWS_URL,
-        params={"dataset": DATASET_ID, "config": "default", "split": split, "offset": offset, "length": length},
-        timeout=30,
-    )
+    for attempt in range(5):
+        resp = requests.get(
+            HF_ROWS_URL,
+            params={"dataset": DATASET_ID, "config": "default", "split": split, "offset": offset, "length": length},
+            timeout=30,
+        )
+        if resp.status_code == 429:
+            wait = 5 * (attempt + 1)
+            time.sleep(wait)
+            continue
+        resp.raise_for_status()
+        return resp.json().get("rows", [])
     resp.raise_for_status()
-    return resp.json().get("rows", [])
+    return []
 
 
 def _download_one(item: dict, raw_img_dir: Path) -> dict | None:
@@ -41,9 +48,16 @@ def _download_one(item: dict, raw_img_dir: Path) -> dict | None:
     if out_path.exists() and out_path.stat().st_size > 0:
         raw = out_path.read_bytes()
     else:
-        r = requests.get(item["image_url"], timeout=30)
-        r.raise_for_status()
-        raw = r.content
+        for attempt in range(4):
+            r = requests.get(item["image_url"], timeout=30)
+            if r.status_code == 429:
+                time.sleep(3 * (attempt + 1))
+                continue
+            r.raise_for_status()
+            raw = r.content
+            break
+        else:
+            r.raise_for_status()
         with Image.open(io.BytesIO(raw)) as im:
             im.verify()
         out_path.write_bytes(raw)
@@ -105,13 +119,13 @@ def main(target_pos: int = 140, target_neg: int = 600, max_scan: int = 3500) -> 
                     pos_items.append(record)
                 else:
                     neg_items.append(record)
-            time.sleep(0.05)
+            time.sleep(0.35)
 
     selected = pos_items + neg_items
     print(f"Selected {len(pos_items)} positive + {len(neg_items)} negative = {len(selected)} unique-patient frontal CXRs.")
 
     downloaded_rows = []
-    with ThreadPoolExecutor(max_workers=8) as pool:
+    with ThreadPoolExecutor(max_workers=4) as pool:
         futures = {pool.submit(_download_one, it, raw_img_dir): it for it in selected}
         for fut in as_completed(futures):
             try:
